@@ -8,6 +8,7 @@ import { etatStockage, demanderStockagePersistant } from "../donnees/db.js";
 import { construireSauvegarde, nomFichierSauvegarde, lireSauvegarde } from "../donnees/sauvegarde.js";
 import { formaterNombre } from "../donnees/reserve.js";
 import { VERSION } from "../version.js";
+import { placeDesVignettes, effacerLesVignettes } from "../composants/vignette3d.js";
 
 function dateCourte(iso) {
   if (!iso) return null;
@@ -62,8 +63,23 @@ export function Reglages({ apresProjet = false } = {}) {
   const [erreurImport, setErreurImport] = useState(null);
   const champFichier = useRef(null);
 
+  const [vignettes, setVignettes] = useState(null); // { nombre, octets }
+
   const rafraichirStockage = () => etatStockage().then(setStockage);
-  useEffect(() => { rafraichirStockage(); }, []);
+  const rafraichirVignettes = () => placeDesVignettes().then(setVignettes);
+  useEffect(() => { rafraichirStockage(); rafraichirVignettes(); }, []);
+
+  async function effacerVignettes() {
+    if (!vignettes?.nombre) return;
+    try {
+      await effacerLesVignettes();
+      flash("Vignettes effacées.");
+    } catch {
+      flash("Les vignettes n'ont pas pu être effacées.", true);
+    }
+    await rafraichirVignettes();
+    await rafraichirStockage();
+  }
 
   async function exporter() {
     const donnees = await base.toutLire();
@@ -153,6 +169,17 @@ export function Reglages({ apresProjet = false } = {}) {
             <strong>${taille(stockage?.utilise)}</strong>
           </div>
           <p class="note">Vider les données du site dans Chrome efface aussi ta réserve : la sauvegarde est ta vraie protection.</p>
+          <div class="reglage-vignettes">
+            <div style="display:flex;justify-content:space-between;font-size:14px">
+              <span class="note" style="font-size:14px">Vignettes 3D</span>
+              <strong>${vignettes === null ? "—" : vignettes.nombre === 0 ? "aucune" : `${formaterNombre(vignettes.nombre, 0)} · ${taille(vignettes.octets)}`}</strong>
+            </div>
+            <p class="note">Les images des points, gardées pour s'afficher tout de suite. Elles se refont toutes seules et ne vont pas dans la sauvegarde.</p>
+            <button type="button" class="bouton-secondaire" onClick=${effacerVignettes}
+              aria-disabled=${vignettes?.nombre ? "false" : "true"} style=${vignettes?.nombre ? "" : "opacity:.45"}>
+              Effacer les vignettes
+            </button>
+          </div>
         </section>
 
         <section class="carte-bloc" aria-labelledby="titre-affichage">

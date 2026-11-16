@@ -2,7 +2,7 @@
 // À chaque publication, changer VERSION (identique à js/version.js : un test le vérifie).
 // Tout nouveau fichier de l'application doit être ajouté à FICHIERS (un test le vérifie aussi).
 
-const VERSION = "0.24.0";
+const VERSION = "0.25.0";
 const CACHE = "createur-patrons-" + VERSION;
 
 const FICHIERS = [
@@ -91,6 +91,7 @@ const FICHIERS = [
   "js/donnees/projets.js",
   "js/donnees/reserve.js",
   "js/donnees/sauvegarde.js",
+  "js/donnees/vignettes.js",
   "js/ecrans/accueil.js",
   "js/ecrans/echantillon.js",
   "js/ecrans/aiguilles.js",
