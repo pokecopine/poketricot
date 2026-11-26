@@ -70,7 +70,7 @@ test("placement : un jeté laisse un écart sous lui, une diminution penche du b
 });
 
 test("lots 1 et 2 : les 53 points liés ont un échantillon et une tuile fidèles, au fil continu", () => {
-  const lies = POINTS.filter((p) => !(rendu3dFidele(grilleMotif(p)) && !comptesVariables(p) && !besoinDesLiens(p)) && pointLie(p));
+  const lies = POINTS.filter((p) => p.famille !== "torsades" && !(rendu3dFidele(grilleMotif(p)) && !comptesVariables(p) && !besoinDesLiens(p)) && pointLie(p));
   assert.equal(lies.length, 34 + 19);
   for (const p of lies) {
     const e = echantillonLie(p);
@@ -85,10 +85,10 @@ test("lots 1 et 2 : les 53 points liés ont un échantillon et une tuile fidèle
   }
 });
 
-test("les torsades restent approchées ; glissées, doubles, passées par-dessus et cluster sont liés (lot 2)", () => {
-  for (const id of ["torsade-droite", "torsade-gauche", "double-torsade"]) assert.equal(pointLie(pointParId(id)), false, id);
+test("torsades (lot 3), glissées, doubles, passées par-dessus et cluster (lot 2) sont liés", () => {
+  for (const id of ["torsade-droite", "torsade-gauche", "double-torsade"]) assert.equal(pointLie(pointParId(id)), true, id);
   for (const id of ["tisse", "bambou", "brioche", "cluster", "jete-glisse", "point-cocon"]) assert.equal(pointLie(pointParId(id)), true, id);
-  assert.equal(POINTS.filter((p) => !pointLie(p)).length, 11);
+  assert.equal(POINTS.filter((p) => !pointLie(p)).length, 0);
 });
 
 // ---------- Lot 2 : mailles glissées, doubles, passées par-dessus, cluster, jeté glissé ----------
@@ -156,5 +156,31 @@ test("les 92 points déjà fidèles (lots 1 et 2 compris) gardent exactement le 
       assert.equal(h(echantillonLie(p).points), e.echantillon, id);
       assert.equal(h(tuileLiee(p).points), e.tuile, id);
     }
+  }
+});
+
+test("lot 3 : une torsade croise ses mailles, aussi sur l'envers", () => {
+  assert.deepEqual(liensDuGeste("T2/2G_d").map((l) => l.parents[0]), [2, 3, 0, 1]);
+  assert.ok(liensDuGeste("T2/2G_d").every((l) => l.torsade));
+  const v = tricoterRangLie({ cote: "V", debut: [], motif: ["env", "T3/3Venv_d", "env"], fin: [] }, 8);
+  assert.ok(v.ok);
+  const t = v.rang.filter((c) => c.torsade);
+  assert.equal(t.length, 6);
+  assert.equal(t.filter((c) => c.torsade.dessus).length, 3);
+});
+
+test("lot 3 : les 103 points sont dessinés fil par fil ; les torsades ont un fil continu, sans sortir du bord", () => {
+  assert.ok(POINTS.every((p) => pointLie(p)));
+  for (const p of POINTS.filter((q) => q.famille === "torsades")) {
+    const e = echantillonLie(p);
+    assert.ok(e && tuileLiee(p), p.id);
+    for (let i = 1; i < e.points.length; i++) {
+      const [a, b] = [e.points[i - 1], e.points[i]];
+      assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 1, p.id);
+    }
+    const xs = e.points.map((q) => q[0]);
+    assert.ok(Math.max(...xs) < e.largeur / 2 + 1.6 && Math.min(...xs) > -e.largeur / 2 - 1.6, p.id);
+    // Le brin du dessus passe devant le tissu au croisement.
+    assert.ok(Math.max(...e.points.map((q) => q[2])) > 0.6, p.id);
   }
 });

@@ -117,11 +117,18 @@ export const GESTES_LACHES = new Set(["jeteLache_c"]);
 
 /**
  * Liens d'un geste : [{ parents: [indices des mailles prises], jete?, levee? }, …], une entrée par maille posée.
- * null si le geste ne se décrit pas ainsi (gestes non encore modélisés : ils restent approchés en 3D).
+ * null si le geste ne se décrit pas ainsi (geste pas encore modélisé : il resterait approché en 3D).
  */
 export function liensDuGeste(code) {
   if (LIENS_PARTICULIERS[code]) return LIENS_PARTICULIERS[code];
   const g = geste(code);
+  // Lot 3 : torsade de 2N mailles. On tricote d'abord les N mailles d'après, puis les N mises en attente :
+  // chaque maille posée traverse une seule maille du dessous, croisée. Le dessus et le dessous se lisent sur
+  // l'aspect (« brin…+ » dessus, « brin…- » dessous, vu de l'endroit), même pour une torsade faite sur l'envers.
+  if ([g.endroit, g.envers].some((a) => a?.some((x) => x.startsWith("brin"))) && g.consomme === g.produit && g.consomme % 2 === 0) {
+    const N = g.consomme / 2;
+    return Array.from({ length: g.consomme }, (_, i) => ({ parents: [i < N ? N + i : i - N], torsade: true }));
+  }
   const aspects = g.endroit || g.envers || [];
   if (aspects.length !== g.produit) return null;
   const nonJetes = aspects.filter((a) => a !== "trou").length;

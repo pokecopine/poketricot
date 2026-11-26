@@ -470,6 +470,7 @@ export function tricoterRangLie(rang, n) {
   const envers = rang.cote === "V";
   const cellules = [];
   let pris = 0;
+  let torsades = 0;
   for (const code of gestes) {
     const g = geste(code);
     const liens = liensDuGeste(code);
@@ -489,8 +490,11 @@ export function tricoterRangLie(rang, n) {
       if (l.double) cellule.double = true;
       if (l.ceinture) cellule.ceinture = { ...l.ceinture, parents: l.ceinture.parents.map(indice), cote: envers ? -1 : 1 };
       if (l.cluster) cellule.cluster = { ...l.cluster, cote: envers ? -1 : 1 };
+      // Lot 3 : maille d'une torsade (numéro de la torsade dans le rang, largeur, dessus ou dessous vu de l'endroit).
+      if (l.torsade) cellule.torsade = { id: torsades, n: g.consomme, dessus: vus[i].endsWith("+") };
       cellules.push(cellule);
     });
+    if (liens.some((l) => l.torsade)) torsades++;
     pris += g.consomme;
   }
   if (envers) cellules.reverse();

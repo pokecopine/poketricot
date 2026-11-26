@@ -189,6 +189,23 @@ export const GONFLE_DOUBLE = 0.34; // relief des côtes de mailles doubles et br
 const CHEVAL = 0.3; // une maille à cheval se pose à cette distance devant la maille qu'elle couvre
 const SERRE_CLUSTER = 0.28; // part du chemin vers le milieu que font les mailles d'un cluster
 
+// Lot 3 : torsades.
+export const BOMBE_TORSADE = 0.3; // relief des colonnes de torsade vers l'endroit (bien marqué)
+const PASSE_DEVANT = 0.45; // au croisement, le brin du dessus passe devant d'autant (celui du dessous derrière)
+const ELARGIT = 0.3; // au croisement, les mailles du dessus s'élargissent d'autant (étirées en biais)
+// Au milieu du croisement, les colonnes qui échangent leur place se retrouvent toutes au milieu de la torsade : elles
+// s'étalent de nouveau (ETALE), un peu moins que leur largeur d'origine (SERRE_TORSADE : le croisement resserre).
+const ETALE = 0.85;
+// Le saut d'une colonne est étalé sur ETALEMENT[0] + ETALEMENT[1] × N rangs de part et d'autre (torsade de 2N mailles).
+const ETALEMENT = [0.8, 0.6];
+const SERRE_TORSADE = 0.1;
+const VOISINES = [0.28, 0.12]; // de combien les 2 colonnes voisines de chaque côté se rapprochent de la torsade
+export const ECARTE_COLLE = 0.2; // torsades collées (XOXO, fuchsia) : leurs mailles s'écartent du milieu au croisement…
+export const ELARGIT_COLLE = 0.25; // … et s'élargissent un peu plus, pour ne pas laisser de jour entre elles
+
+/** Gestes du lot 3 : les torsades. */
+export const GESTES_LOT3 = "T3/3G T3/3D T2/2G_d T2/2D_d T6/6G_d T3/3Venv_d T4/4G_d T1/1G_d T1/1D_d".split(" ");
+
 /** Gestes du lot 2 : mailles glissées, doubles et brioche, passées par-dessus, cluster, jeté glissé. */
 export const GESTES_LOT2 = "gl glAv gljete_b md mdEnv brEnd_b brEnv_b 2envJ_a 3p1_a gl2pp_b glPar2_f cluster3_b jeteLache_c jeteGlisse_c".split(" ");
 const LOT2 = new Set(GESTES_LOT2);
@@ -200,13 +217,15 @@ export function besoinDesLiens(point) {
 
 /**
  * Gestes dessinés fil par fil grâce aux liens (lot 1 : jetés, diminutions, augmentations ; lot 2 : mailles glissées,
- * doubles, passées par-dessus, cluster, jeté glissé). Les torsades restent approchées pour l'instant.
+ * doubles, passées par-dessus, cluster, jeté glissé ; lot 3 : torsades). Depuis 0.26.0, tous les points du catalogue.
  */
 export const GESTES_LIES = new Set(
   [
     ..."end env endT envT jete 2ens 2ensEnv ssk ssp 3ens 3ensEnv 3ensT 3ensBA_c sd 5ens 5ensEnv aug augEnv endEnv_f 1en3 1en3Env_e 1en3j 1en3jEnv etoileEnd etoileEnv croise_b croise_e augID_f".split(" "),
     // Lot 2 (0.24.0)
     ...GESTES_LOT2,
+    // Lot 3 (0.26.0)
+    ...GESTES_LOT3,
   ]
 );
 
@@ -230,6 +249,11 @@ export function placerLesMailles(grille, montage) {
       return { ...c, parents: c.parents.map((p) => nP - 1 - p).sort((a, b) => a - b) };
     });
     const X = cellules.map((c) => (c.parents.length ? c.parents.reduce((t, p) => t + precedent[p], 0) / c.parents.length : NaN));
+    // Torsade : les mailles changent de colonne, mais restent dans l'ordre sur l'aiguille (le croisement se dessine après).
+    for (const g of groupesDeTorsades(cellules)) {
+      const xs = g.map((j) => X[j]).sort((a, b) => a - b);
+      g.forEach((j, q) => (X[j] = xs[q]));
+    }
     // Augmentations : les mailles qui partagent les mêmes parents s'écartent autour d'eux.
     for (let j = 0; j < n; ) {
       const cle = cellules[j].parents.join(",");
@@ -297,6 +321,8 @@ export function placerLesMailles(grille, montage) {
       // Le décalage est un peu retenu : la maille du dessous se penche sans s'étirer.
       rp.tete = rp.X.map((x, p) => {
         if (!enfants[p].length) return 0;
+        // Sous une torsade, la maille ne se penche pas : c'est toute la colonne qui se déplace (suivreLesColonnes).
+        if (enfants[p].some((j) => cellules[j].torsade)) return 0;
         // Une maille rassemblée avec 2 autres ou plus (étoile, 3 ensemble) va plus loin : c'est le fronce.
         const rassemble = enfants[p].some((j) => cellules[j].parents.length >= 3);
         const max = rassemble ? TETE_MAX_RASSEMBLE : TETE_MAX;
@@ -333,7 +359,127 @@ export function placerLesMailles(grille, montage) {
     enfantsDuPrecedent = enfants;
   }
   marquerMaillesLongues(rangs);
+  suivreLesColonnes(rangs);
   return rangs;
+}
+
+/** Mailles de chaque torsade d'un rang (indices de gauche à droite), dans l'ordre. */
+function groupesDeTorsades(cellules) {
+  const groupes = new Map();
+  cellules.forEach((c, j) => {
+    if (!c.torsade) return;
+    if (!groupes.has(c.torsade.id)) groupes.set(c.torsade.id, []);
+    groupes.get(c.torsade.id).push(j);
+  });
+  return [...groupes.values()];
+}
+
+/**
+ * Lot 3 : croisements des torsades.
+ *   - Chaque colonne de mailles (une maille, celle du dessus qui la traverse, etc.) qui passe dans une torsade change
+ *     de place d'un coup au rang de la torsade ; à l'écran, le saut est étalé sur quelques rangs de part et d'autre
+ *     (ETALEMENT : 0,8 + 0,6 × N rangs pour une torsade de 2N mailles, au plus 0,7 fois l'écart avec le croisement voisin de la
+ *     même colonne). Chaque maille touchée reçoit ses croisements (rang.croise[j]).
+ *   - Les colonnes qui passent dans une torsade bombent vers l'endroit, sur leurs mailles endroit (rang.bombe).
+ */
+function suivreLesColonnes(rangs) {
+  // Colonne de chaque maille : celle de sa (première) maille du dessous ; une maille sans dessous en ouvre une.
+  let suivante = rangs[0] ? 1e6 : 0;
+  const colonnes = [];
+  rangs.forEach((rang, r) => {
+    colonnes.push(rang.cellules.map((c) => (c.parents.length ? (r ? colonnes[r - 1][c.parents[0]] : c.parents[0]) : suivante++)));
+  });
+  // Maille du dessus de chaque maille (la première qui la traverse), pour remonter une colonne.
+  const dessus = rangs.map(() => null);
+  for (let r = 0; r + 1 < rangs.length; r++) {
+    const d = new Array(rangs[r].cellules.length).fill(-1);
+    rangs[r + 1].cellules.forEach((c, j) => {
+      const p = c.parents[0];
+      if (p !== undefined && d[p] < 0) d[p] = j;
+    });
+    dessus[r] = d;
+  }
+  const enTorsade = new Set();
+  rangs.forEach((rang, r) => {
+    rang.croise = rang.cellules.map(() => []);
+    rang.cellules.forEach((c, j) => c.torsade && enTorsade.add(colonnes[r][j]));
+  });
+  rangs.forEach((rang, r) => {
+    rang.bombe = rang.cellules.map((c, j) => (enTorsade.has(colonnes[r][j]) && c.sens > 0 ? BOMBE_TORSADE : 0));
+  });
+  // Torsades collées : deux torsades d'au moins 4 mailles côte à côte dans un rang.
+  for (let r = 1; r < rangs.length; r++) {
+    const rang = rangs[r];
+    const groupes = groupesDeTorsades(rang.cellules);
+    const infos = groupes.map((g) => ({ g, n: g.length, milieu: g.reduce((t, j) => t + rang.X[j], 0) / g.length }));
+    infos.forEach((inf, q) => {
+      const voisin = (o) => o && o.n >= 4 && inf.n >= 4 && (o.g[0] === inf.g[inf.n - 1] + 1 || o.g[o.n - 1] === inf.g[0] - 1);
+      inf.colle = voisin(infos[q - 1]) || voisin(infos[q + 1]);
+    });
+    for (const inf of infos) {
+      const N = inf.n / 2;
+      const voisines = [];
+      for (let k = 1; k <= VOISINES.length; k++) {
+        for (const j of [inf.g[0] - k, inf.g[inf.n - 1] + k]) if (j >= 0 && j < rang.cellules.length && !rang.cellules[j].torsade) voisines.push({ j, force: VOISINES[k - 1] });
+      }
+      const colonnesDuCroisement = inf.g.map((j) => ({ j, p: rang.cellules[j].parents[0], dessus: rang.cellules[j].torsade.dessus, saut: 0 }));
+      for (const v of voisines) colonnesDuCroisement.push({ j: v.j, p: rang.cellules[v.j].parents[0], voisine: v.force });
+      for (const col of colonnesDuCroisement) {
+        if (col.p === undefined) continue;
+        const saut = col.voisine ? 0 : rang.X[col.j] - rangs[r - 1].X[col.p];
+        // Écart avec le croisement voisin de la même colonne, en dessous et au-dessus.
+        let ecart = Infinity;
+        for (let k = r - 1, j = col.p; k >= 1 && j >= 0; j = rangs[k].cellules[j].parents[0] ?? -1, k--) {
+          if (rangs[k].cellules[j].torsade) {
+            ecart = r - k;
+            break;
+          }
+        }
+        for (let k = r, j = col.j; k + 1 < rangs.length && j >= 0; ) {
+          j = dessus[k][j];
+          k++;
+          if (j >= 0 && rangs[k].cellules[j].torsade) {
+            ecart = Math.min(ecart, k - r);
+            break;
+          }
+        }
+        const w = Math.min(ETALEMENT[0] + ETALEMENT[1] * N, 0.7 * ecart);
+        const croisement = { c: r, saut, w, dessus: col.dessus, voisine: col.voisine || 0, milieu: inf.milieu, colle: inf.colle, torsade: !col.voisine };
+        // On pose le croisement sur les mailles de la colonne, de part et d'autre.
+        for (let k = r - 1, j = col.p; k >= 0 && j >= 0 && k > r - 0.5 - w - 1; k--) {
+          rangs[k].croise[j].push(croisement);
+          j = rangs[k].cellules[j].parents[0] ?? -1;
+        }
+        for (let k = r, j = col.j; k < rangs.length && j >= 0 && k < r - 0.5 + w + 1; ) {
+          rangs[k].croise[j].push(croisement);
+          j = k + 1 < rangs.length ? dessus[k][j] : -1;
+          k++;
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Effet des croisements sur une maille du rang r, à la hauteur t (en rangs, continue) : décalage horizontal,
+ * profondeur, élargissement et rapprochement (ou écartement) du milieu de la torsade.
+ */
+function effetDesCroisements(liste, r, t) {
+  let dx = 0;
+  let dz = 0;
+  let elargit = 0;
+  let serre = null;
+  for (const k of liste) {
+    const S = lisse(Math.min(1, Math.max(0, (t - (k.c - 0.5) + k.w) / (2 * k.w))));
+    const b = Math.sin(Math.PI * S);
+    if (k.torsade) {
+      dx += r < k.c ? k.saut * S : -k.saut * (1 - S);
+      dz += (k.dessus ? 1 : -1) * PASSE_DEVANT * b;
+      if (k.dessus) elargit += (ELARGIT + (k.colle ? ELARGIT_COLLE : 0)) * b;
+      serre = { milieu: k.milieu, etale: (ETALE - SERRE_TORSADE + (k.colle ? ECARTE_COLLE : 0)) * b };
+    } else serre = { milieu: k.milieu, voisine: k.voisine * b };
+  }
+  return { dx, dz, elargit, serre };
 }
 
 /**
@@ -414,6 +560,22 @@ function tourDeFil(P, { xA, xB, y, cote, tours = 1 }) {
   return out;
 }
 
+/** Ajoute à la ligne le fil qui va de son dernier point jusqu'à B, derrière les deux bouts, sans saut. */
+function relier(ligne, B) {
+  const A = ligne[ligne.length - 1];
+  const d = Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]);
+  if (d < 0.02) return;
+  // Un lien court reste dans le tissu ; un lien long (la maille voisine est partie loin) passe derrière.
+  const zDerriere = Math.min(A[2], B[2]) - 0.12 * Math.min(1, d);
+  const nb = Math.max(2, Math.ceil(d / 0.18));
+  for (let i = 1; i < nb; i++) {
+    const t = i / nb;
+    const m = Math.sin(Math.PI * t) * Math.min(1, d / 1.2);
+    ligne.push([A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, (A[2] + (B[2] - A[2]) * t) * (1 - m) + zDerriere * m]);
+  }
+  ligne.push(B);
+}
+
 /** Pont lâche (jeté lâché) depuis le point P : une petite boucle de fil qui retombe. */
 function pontLache(P, cote) {
   const [px, py, pz] = P;
@@ -439,7 +601,9 @@ export function cheminDuFilLie(grille, { montage, de = 0, a = grille.length, fen
   let xmax = -Infinity;
   const lignes = [];
   for (let r = de; r < a; r++) {
-    const { cellules, X, tete, retrait, gonfle, allonge, cheval, relief } = places[r];
+    const { cellules, X, tete, retrait, gonfle, allonge, cheval, relief, croise, bombe } = places[r];
+    // Relief des torsades aux ponts : la moyenne des deux mailles (le fil reste continu).
+    const bombePont = (k) => ((k > 0 ? bombe[k - 1] : bombe[k]) + (k < n ? bombe[k] : bombe[k - 1])) / 2;
     const n = X.length;
     const B = Array.from({ length: n + 1 }, (_, j) => (j === 0 ? X[0] - 0.5 : j === n ? X[n - 1] + 0.5 : (X[j - 1] + X[j]) / 2));
     // Un pont qui touche un jeté reste haut (le jeté n'est retenu par aucune maille).
@@ -536,6 +700,20 @@ export function cheminDuFilLie(grille, { montage, de = 0, a = grille.length, fen
           let z = -s * D * Math.cos(2 * phi) * profond - s0 * retrait[j] * bosse + gonfle[j] * Math.sqrt((1 + cos) / 2);
           // Relief des côtes de mailles doubles et brioche.
           if (relief[j]) z += relief[j] * GONFLE_DOUBLE * Math.sqrt((1 + cos) / 2);
+          if (bombe[j] || bombePont(j) || bombePont(j + 1)) {
+            const m = Math.sin(Math.PI * t);
+            z += bombe[j] * m + (bombePont(j) * (1 - t) + bombePont(j + 1) * t) * (1 - m);
+          }
+          if (croise[j].length) {
+            // Torsade : la colonne glisse vers sa nouvelle place, le brin du dessus passe devant et s'élargit.
+            const e = effetDesCroisements(croise[j], r, r + (y - yr) / pas);
+            x = X[j] + (x - X[j]) * (1 + e.elargit) + e.dx;
+            z += e.dz;
+            if (e.serre) {
+              if (e.serre.voisine !== undefined) x += Math.sign(e.serre.milieu - X[j]) * e.serre.voisine;
+              else x += (X[j] + e.dx - e.serre.milieu) * e.serre.etale; // la colonne s'étale, la maille garde sa forme
+            }
+          }
           if (cheval[j]) {
             // Maille à cheval : elle ne retient plus rien et se pose devant (du côté où se voit la maille double).
             // Le haut bascule vers l'arrière : la maille passe par-dessus la maille allongée, comme un jeté.
@@ -550,7 +728,11 @@ export function cheminDuFilLie(grille, { montage, de = 0, a = grille.length, fen
       if (j === j0) {
         ligne.push(pts[0]);
         placerDetours(j);
-      } else placerDetours(j);
+      } else {
+        placerDetours(j);
+        // Deux mailles voisines décalées (torsade) : le fil qui les relie passe derrière la plus en arrière des deux.
+        if (croise[j].length || croise[j - 1].length) relier(ligne, pts[0]);
+      }
       for (let i = 1; i < pts.length; i++) ligne.push(pts[i]);
     }
     placerDetours(j1);
@@ -576,6 +758,36 @@ export function cheminDuFilLie(grille, { montage, de = 0, a = grille.length, fen
   return { points: chemin, largeur: fenetre ? fenetre.xMax - fenetre.xMin : xmax - xmin, hauteur: (nR - 1) * pas + 2 * H };
 }
 
+/**
+ * Cadrage d'un point à torsades : décale la fenêtre [xMin, xMin + largeur) d'au plus un motif (L mailles) pour que
+ * ses bords ne coupent pas une torsade (sinon la moitié des mailles croisées manquerait). Sans torsade, xMin.
+ */
+export function fenetreSansCroisement(grille, montage, xMin, largeur, L) {
+  if (!grille.some((rang) => rang.some((c) => c.torsade))) return xMin;
+  const places = placerLesMailles(grille, montage);
+  const coupe = (x0) => {
+    let n = 0;
+    for (const rang of places) {
+      for (const g of groupesDeTorsades(rang.cellules)) {
+        const lo = rang.X[g[0]] - 0.5;
+        const hi = rang.X[g[g.length - 1]] + 0.5;
+        for (const bord of [x0, x0 + largeur]) if (bord > lo + 0.25 && bord < hi - 0.25) n++;
+      }
+    }
+    return n;
+  };
+  let meilleur = xMin;
+  let min = Infinity;
+  for (let d = 0; d < L; d++) {
+    for (const x0 of d ? [xMin + d, xMin - d] : [xMin]) {
+      const n = coupe(x0);
+      if (n < min) [meilleur, min] = [x0, n];
+      if (!n) return x0;
+    }
+  }
+  return meilleur;
+}
+
 /** Nombre de mailles d'un tricot à plat d'au moins `motifs` répétitions, qui tombe juste à chaque rang. */
 const largeurDuTricot = (point, motifs) => maillesLesPlusProches({ ...point, miseEnPlace: [] }, motifs * largeurMotif(point), "plat");
 
@@ -597,7 +809,7 @@ export function echantillonLie(point, { mailles = 16, rangs = 20, max = 900 } = 
   const total = largeurDuTricot(point, nx + 4);
   const sim = total && simulerLiens(point, { mailles: total, rangs: ny * Hm });
   if (!sim?.ok) return null;
-  const xMin = Math.round(total / 2 - (nx * L) / 2);
+  const xMin = fenetreSansCroisement(sim.grille, total, Math.round(total / 2 - (nx * L) / 2), nx * L, L);
   const fenetre = { xMin, xMax: xMin + nx * L };
   const fil = cheminDuFilLie(sim.grille, { montage: total, fenetre });
   return { ...fil, mailles: nx * L, rangs: ny * Hm };
@@ -614,7 +826,7 @@ export function tuileLiee(point) {
   const total = largeurDuTricot(point, 5);
   const sim = total && simulerLiens(point, { mailles: total, rangs: 3 * Hm });
   if (!sim?.ok) return null;
-  const xMin = Math.round(total / 2 - L / 2);
+  const xMin = fenetreSansCroisement(sim.grille, total, Math.round(total / 2 - L / 2), L, L);
   const fenetre = { xMin: xMin - 1, xMax: xMin + L + 1 };
   const fil = cheminDuFilLie(sim.grille, { montage: total, de: Hm - 1, a: 2 * Hm + 1, fenetre });
   return { points: fil.points, mailles: L, rangs: Hm };
