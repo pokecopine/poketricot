@@ -143,12 +143,12 @@ test("lot 2 : une maille glissée s'allonge, la barrette « fil devant » passe 
   assert.ok(Math.max(...d.points.map((q) => q[2])) > 0.55);
 });
 
-test("lot 2 : les 73 points déjà fidèles gardent exactement le même fil", async () => {
+test("les 92 points déjà fidèles (lots 1 et 2 compris) gardent exactement le même fil", async () => {
   const { createHash } = await import("node:crypto");
   const { readFile } = await import("node:fs/promises");
   const attendu = JSON.parse(await readFile(new URL("./donnees/empreintes-fideles.json", import.meta.url), "utf8"));
   const h = (pts) => createHash("sha1").update(pts.map((q) => q.map((v) => v.toFixed(3)).join(",")).join(";")).digest("hex").slice(0, 16);
-  assert.equal(Object.keys(attendu).length, 73);
+  assert.equal(Object.keys(attendu).length, 92);
   for (const [id, e] of Object.entries(attendu)) {
     const p = pointParId(id);
     if (e.simple) assert.equal(h(cheminDuFil(grilleEchantillon(grilleMotif(p, { face: "endroit" }))).points), e.simple, id);

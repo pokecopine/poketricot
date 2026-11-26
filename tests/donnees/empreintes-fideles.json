@@ -17,6 +17,10 @@
  "sillon": {
   "simple": "bad6a80f8b8f420f"
  },
+ "fausses-cotes-anglaises": {
+  "echantillon": "2765cdf9ba8ac9fe",
+  "tuile": "e7654b37a0f00dd3"
+ },
  "riz": {
   "simple": "a52b3fbcc375e697"
  },
@@ -25,6 +29,10 @@
  },
  "sable": {
   "simple": "7c8c1a3f3dd33501"
+ },
+ "nid-abeille": {
+  "echantillon": "22dbd3920aa02cb9",
+  "tuile": "c967a60e6db22815"
  },
  "mini-noisette": {
   "echantillon": "14e6fa640eaa226e",
@@ -38,6 +46,10 @@
   "echantillon": "7a96725f7f7b70d0",
   "tuile": "b81da60c25818867"
  },
+ "bambou": {
+  "echantillon": "0c91fd516b8029ad",
+  "tuile": "a72195c788931a11"
+ },
  "andalou": {
   "simple": "a9e457c42abf90b1"
  },
@@ -47,8 +59,28 @@
  "boites": {
   "simple": "128ab700a318c9df"
  },
+ "tisse": {
+  "echantillon": "fa0714def29d4249",
+  "tuile": "ac331f457f56bca0"
+ },
+ "tisse-double": {
+  "echantillon": "0ca7bd91bf1b94ed",
+  "tuile": "0f58bfc40ed59c25"
+ },
+ "oeil-de-perdrix": {
+  "echantillon": "025c31c5571e309a",
+  "tuile": "0f18a18cd777d3d2"
+ },
+ "dentelle-nouee": {
+  "echantillon": "b6fcf9374a226140",
+  "tuile": "2b15284f0ad5388e"
+ },
  "cotes-chevrons": {
   "simple": "f4ccd153ee22deb0"
+ },
+ "brioche": {
+  "echantillon": "7e012b8394df5f1d",
+  "tuile": "bab401f66ffda5d3"
  },
  "cotes-souples": {
   "echantillon": "d7e195e716d89076",
@@ -72,6 +104,10 @@
  "grille": {
   "simple": "6a0f035dd56d0393"
  },
+ "barres-verticales-lignees": {
+  "echantillon": "c508385e42a2075b",
+  "tuile": "0036c78bc26aab52"
+ },
  "damier-4-4": {
   "simple": "e9805f1796e258d7"
  },
@@ -81,11 +117,23 @@
  "pavillon": {
   "simple": "d549dfc8e4976055"
  },
+ "cluster": {
+  "echantillon": "1a0d2c990e9693cb",
+  "tuile": "6535d556f73de35f"
+ },
  "petites-pyramides": {
   "simple": "0dfecdb89af78143"
  },
  "manne-mousse": {
   "simple": "1e7ca7e4b06165bb"
+ },
+ "grain-de-poudre": {
+  "echantillon": "e32b413da92b1e78",
+  "tuile": "633bf9cef69d6714"
+ },
+ "noisette-aeree": {
+  "echantillon": "1b3e9ba576941a4d",
+  "tuile": "0e7879e696a3bf37"
  },
  "vagues": {
   "echantillon": "0b30355db6e805d6",
@@ -115,6 +163,10 @@
   "echantillon": "54f02e2403073c84",
   "tuile": "34dfea049d905efa"
  },
+ "jete-glisse": {
+  "echantillon": "3b5655be24c9563e",
+  "tuile": "18e94a789d6f0aec"
+ },
  "jours-obliques": {
   "echantillon": "43abd17dda499a2a",
   "tuile": "fadef81a4a0ed787"
@@ -143,6 +195,18 @@
   "echantillon": "6e80e9adaf25435a",
   "tuile": "9beaaf513157317a"
  },
+ "mousse-glisse": {
+  "echantillon": "289872df971f8ee6",
+  "tuile": "b43ead3fd9fe6d25"
+ },
+ "mailles-swag": {
+  "echantillon": "146392df9fb0dac3",
+  "tuile": "77671cbfb01afc31"
+ },
+ "point-cocon": {
+  "echantillon": "aa89811df353711a",
+  "tuile": "2b283f4342b89be1"
+ },
  "chenilles-verticales": {
   "simple": "688c64b21d8b9eaf"
  },
@@ -151,6 +215,10 @@
  },
  "cotes-twist": {
   "simple": "62634bf34adbc626"
+ },
+ "cotes-glissees": {
+  "echantillon": "2e0c7e240e72a72c",
+  "tuile": "dba25cabb97b2873"
  },
  "cotes-perlees": {
   "simple": "0969c6e4baee1de0"
@@ -207,6 +275,14 @@
  "petites-coquilles": {
   "echantillon": "734ccdaeeb48582e",
   "tuile": "0632b4f65e97422c"
+ },
+ "point-boucles": {
+  "echantillon": "8e0a7087f2fb5678",
+  "tuile": "cfe9baebda6c0522"
+ },
+ "millepertuis": {
+  "echantillon": "dd8552e7e1f38d90",
+  "tuile": "5336de3e922498e7"
  },
  "jours-en-angle": {
   "echantillon": "1fe6918a4203b62d",
