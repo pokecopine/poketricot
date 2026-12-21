@@ -124,7 +124,7 @@ function boite(formes) {
  */
 export function DessinEcharpe({
   projet, plan, couleur, laines = [], orientation = "horizontale", blocChoisi = null, colonneChoisie = null, surChoix = null,
-  largeurPx = 340, longueurVerticalePx = 460, echelleTexture = 0.42, prefixe = "ech", libelle,
+  largeurPx = 340, longueurVerticalePx = 460, echelleTexture = 0.42, prefixe = "ech", libelle, boutsCousus = false,
 }) {
   const geo = geometrieEcharpe(projet, plan);
   const teinte = (r) => couleurDeLaine(r.laineId, couleur, laines);
@@ -219,6 +219,9 @@ export function DessinEcharpe({
         ${contours.map(
           (b) => html`<rect x=${f(b.x - 2)} y=${f(Math.max(-2, b.y - 2))} width=${f(b.l + 4)} height=${f(Math.min(longueurPx + 4, b.h + 4))}
             rx="5" fill="none" stroke="var(--accent)" stroke-width="3" pointer-events="none" />`
+        )}
+        ${boutsCousus && [1.5, longueurPx - 1.5].map(
+          (y) => html`<line x1="0" x2=${f(epaisseurPx)} y1=${f(y)} y2=${f(y)} stroke="var(--accent)" stroke-width="2.5" stroke-dasharray="4 3" pointer-events="none" />`
         )}
       </g>
     </svg>`;

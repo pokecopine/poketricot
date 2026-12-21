@@ -743,6 +743,11 @@ const AIDES_ZONES = {
   bande: "Une bande décorative dans la longueur de l'écharpe.",
 };
 
+const AIDES_ZONES_HEADBAND = {
+  corps: "Toute la bande, d'un bord à l'autre : un point qui ne roule pas garde ses bords à plat. C'est aussi le point de ton échantillon.",
+  bande: "Une bande d'un autre point, en travers du headband.",
+};
+
 const AIDES_ZONES_BONNET = {
   corps: "Le point du corps est aussi le point de ton échantillon. Un point simple continue jusqu'au sommet ; un grand motif passe en jersey au sommet.",
   bas: "Le bord tient le bonnet sur la tête : les côtes sont élastiques et ne roulent pas.",
@@ -799,6 +804,8 @@ export function ChoixPointDuBloc({ id, blocId, colonneId = null }) {
         ? "Une colonne autour du tour, à côté des autres : chaque point garde son motif. Un point qui déplace le début du tour prend tout le tour."
         : projet.type === "jambieres"
         ? "Une colonne dans la longueur de la jambière, à côté des autres : chaque point garde son motif."
+        : projet.type === "headband"
+        ? "Une colonne dans la longueur du headband, à côté des autres : chaque point garde son motif."
         : "Une colonne dans la longueur de l'écharpe, à côté des autres : chaque point garde son motif.",
       secours: retourBuilder,
       mode: enRond(projet) ? "rond" : "plat",
@@ -824,7 +831,7 @@ export function ChoixPointDuBloc({ id, blocId, colonneId = null }) {
     aide: bloc.section && !section1
       ? `Une section du corps, sur ${enRond(projet) || projet.type === "jambieres" ? "tout le tour" : "toute la largeur"} : chaque section a son point.`
       : projet.type === "couverture" && ["bas", "haut", "cotes"].includes(bloc.zone) ? AIDES_ZONES.bordureCouverture
-      : (projet.type === "jambieres" ? AIDES_ZONES_JAMBIERES : projet.type === "bonnet" ? AIDES_ZONES_BONNET : projet.type === "snood" ? AIDES_ZONES_SNOOD : AIDES_ZONES)[bloc.zone] || "",
+      : (projet.type === "headband" ? AIDES_ZONES_HEADBAND : projet.type === "jambieres" ? AIDES_ZONES_JAMBIERES : projet.type === "bonnet" ? AIDES_ZONES_BONNET : projet.type === "snood" ? AIDES_ZONES_SNOOD : AIDES_ZONES)[bloc.zone] || "",
     secours: projet.etape >= 4 ? `/projet/${encodeURIComponent(projet.id)}/builder` : cheminEtape(projet),
     mode: enRond(projet) ? "rond" : "plat",
     choisir: async (pointId) => {

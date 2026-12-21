@@ -29,6 +29,10 @@ const PIECES = [
     id: "couverture", nom: "Couverture",
     dessin: html`<rect x="8" y="10" width="40" height="36" rx="3"></rect><path d="M8 18h40M8 38h40M16 10v36M40 10v36"></path>`,
   },
+  {
+    id: "headband", nom: "Headband",
+    dessin: html`<ellipse cx="28" cy="28" rx="20" ry="9"></ellipse><ellipse cx="28" cy="24" rx="20" ry="9"></ellipse><path d="M8 24v4M48 24v4"></path><path d="M43 31l2 4" stroke-dasharray="2 2"></path>`,
+  },
 ];
 
 function Formulaire({ titre, type, setType, nom, setNom, erreur, actions, enTete }) {

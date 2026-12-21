@@ -26,7 +26,7 @@ import {
   numeroSection, diviserEnSections, sansSections, avecHauteurSection, repartirSections, sectionsFixees, faireUnDamier, defaireLeDamier,
   estUnDamier, premiereSection, SECTIONS_MIN, SECTIONS_MAX, enRond, nomPiece,
   avecRevers, avecPompon, bordAvecRevers, LIMITES_BONNET, lainesDuProjet as lainesProjet,
-  TAILLES_COUVERTURE, largeursBordure, avecLargeurBordure, avecBordureSeparee, avecLaineBordure, LIMITES_BORDURE,
+  TAILLES_COUVERTURE, TAILLES_HEADBAND, largeursBordure, avecLargeurBordure, avecBordureSeparee, avecLaineBordure, LIMITES_BORDURE,
 } from "../donnees/projets.js";
 
 const COULEUR_PAR_DEFAUT = "#D07E5B";
@@ -75,6 +75,8 @@ export function EtapeBuilder({ id }) {
   const tube = snood || jambieres;
   // Couverture (0.21.0, maquette 3) : la couverture entière, la bordure tout autour, les coutures.
   const couverture = projet.type === "couverture";
+  // Headband en bande cousue (0.27.0) : dessiné comme l'écharpe, les deux bouts en pointillés (la couture).
+  const headband = projet.type === "headband";
   const bordureChoisie = couverture && bloc && ["bas", "haut", "cotes"].includes(bloc.id);
   const libelleJambiere = `${plat ? "La jambière à plat, avant la couture" : "Une jambière ouverte et posée à plat"} : ${blocsHorizontaux(projet).map((b) => `${minuscule(nomBloc(b, projet))} en ${minuscule(pointParId(b.pointId)?.nom || "point à choisir")}`).join(", ")} ; la cheville en bas, le genou en haut${plat ? " ; une maille de couture de chaque côté" : " ; le début du tour est sur le bord droit"}`;
   const presetSnood = { "1tour": "1 tour", "2tours": "2 tours" }[t.preset];
@@ -93,6 +95,8 @@ export function EtapeBuilder({ id }) {
         <p class="note" style="margin-top:-6px">
           ${couverture
             ? `${TAILLES_COUVERTURE.find((x) => x.preset === t.preset)?.nom || "Mesures libres"} · ${t.largeurCm} × ${t.longueurCm} cm · ${plan?.panneaux ? `en ${plan.panneaux.length} panneaux cousus` : "en une pièce"}${aig ? ` · aiguilles ${formaterNombre(lireNombre(aig.tailleMm), 2)} mm` : ""}`
+            : headband
+            ? `${t.preset === "mesure" ? `Tour de tête ${t.teteCm} cm` : TAILLES_HEADBAND.find((x) => x.preset === t.preset)?.nom || ""} · ${formaterNombre(t.longueurCm)} × ${formaterNombre(t.largeurCm)} cm · bande cousue${aig ? ` · aiguilles ${formaterNombre(lireNombre(aig.tailleMm), 2)} mm` : ""}`
             : jambieres
             ? `Mollet ${t.molletCm} cm · ${t.longueurCm} cm de long · ${plat ? "à plat, avec une couture" : "en magic loop"}${aig ? ` · ${plat ? `${formaterNombre(lireNombre(aig.tailleMm), 2)} mm` : aiguilleTexte}` : ""}`
             : bonnet
@@ -104,7 +108,7 @@ export function EtapeBuilder({ id }) {
 
         <${BandeauEstimation} projet=${projet} calcul=${calcul} aiguilles=${aig} />
 
-        <section class="atelier" aria-label=${couverture ? "La couverture" : jambieres ? "Une jambière" : bonnet ? "Le bonnet" : snood ? "Le snood" : "L'écharpe"}>
+        <section class="atelier" aria-label=${headband ? "Le headband" : couverture ? "La couverture" : jambieres ? "Une jambière" : bonnet ? "Le bonnet" : snood ? "Le snood" : "L'écharpe"}>
           ${couverture
             ? html`<${DessinCouverture} projet=${projet} plan=${plan} couleur=${couleur} laines=${laines}
                 blocChoisi=${bloc?.id} surChoix=${choisir} prefixe="builder" />
@@ -127,8 +131,8 @@ export function EtapeBuilder({ id }) {
                 blocChoisi=${bloc?.id} colonneChoisie=${colonne} surChoix=${choisir} prefixe="builder"
                 libelle=${`Le snood ouvert et posé à plat : ${blocsHorizontaux(projet).map((b) => `${minuscule(nomBloc(b, projet))} en ${minuscule(pointParId(b.pointId)?.nom || "point à choisir")}`).join(", ")} ; le début du tour est sur le bord droit`} />`
             : html`<${DessinEcharpe} projet=${projet} plan=${plan} couleur=${couleur} laines=${laines} orientation=${orientation}
-                blocChoisi=${bloc?.id} colonneChoisie=${colonne} surChoix=${choisir} prefixe="builder"
-                libelle=${`L'écharpe : ${blocsHorizontaux(projet).map((b) => `${minuscule(nomBloc(b, projet))} en ${minuscule(pointParId(b.pointId)?.nom || "point à choisir")}`).join(", ")}`} />`}
+                blocChoisi=${bloc?.id} colonneChoisie=${colonne} surChoix=${choisir} prefixe="builder" boutsCousus=${headband}
+                libelle=${`${headband ? "Le headband, à plat avant la couture" : "L'écharpe"} : ${blocsHorizontaux(projet).map((b) => `${minuscule(nomBloc(b, projet))} en ${minuscule(pointParId(b.pointId)?.nom || "point à choisir")}`).join(", ")}`} />`}
           ${couverture
             ? null
             : bonnet
@@ -175,6 +179,8 @@ export function EtapeBuilder({ id }) {
         </div>
         ${couverture
           ? plan?.panneaux && enSections(projet) && html`<p class="note">Les sections traversent toute la couverture ; les colonnes et le damier se font dans chaque panneau.</p>`
+          : headband
+          ? html`<p class="note">Rien sur les côtés ni aux bouts : toute la bande est dans ton point. Les deux bouts, en pointillés, seront cousus ensemble derrière la tête.</p>`
           : plat
           ? html`<p class="note">Pas de bandes latérales : la couture les remplace.</p>`
           : snood
@@ -208,7 +214,7 @@ export function EtapeBuilder({ id }) {
       </div>
 
       <div class="ecran-pied">
-        <button type="button" class="bouton-principal" disabled=${!calcul?.ok} onClick=${continuer}>${couverture ? "Voir l'aperçu" : jambieres ? "Voir les jambières finies" : bonnet ? "Voir le bonnet fini" : snood ? "Voir le snood fini" : "Voir l'écharpe finie"}</button>
+        <button type="button" class="bouton-principal" disabled=${!calcul?.ok} onClick=${continuer}>${couverture ? "Voir l'aperçu" : headband ? "Voir le headband fini" : jambieres ? "Voir les jambières finies" : bonnet ? "Voir le bonnet fini" : snood ? "Voir le snood fini" : "Voir l'écharpe finie"}</button>
       </div>
 
       <${Fenetre} ouverte=${loupe} titre=${bloc ? `${nomBloc(bloc, projet)} · ${minuscule(pointParId(bloc.pointId)?.nom || "")}` : "Texture"}
@@ -261,7 +267,7 @@ function LegendeBloc({ bloc, plan, projet, orientation = "horizontale" }) {
     const quoi = projet.type === "jambieres" ? (projet.mode === "plat" ? "Une jambière à plat, avant la couture" : "Une jambière ouverte et posée à plat") : "Le snood ouvert et posé à plat";
     return html`<p class="atelier-legende">${quoi} · ${minuscule(nomBloc(bloc, projet))} : ${texte}${enSections(projet) ? " · la section 1 est en bas" : ""}</p>`;
   }
-  const total = plan ? ` · écharpe ${formaterNombre(plan.largeur.reelleCm)} × ${formaterNombre(plan.longueur.reelleCm, 0)} cm` : "";
+  const total = plan ? ` · ${projet.type === "headband" ? "bande" : "écharpe"} ${formaterNombre(plan.largeur.reelleCm)} × ${formaterNombre(plan.longueur.reelleCm, 0)} cm` : "";
   return html`<p class="atelier-legende">${nomBloc(bloc, projet)} : ${texte}${total}${enSections(projet) ? html`<br />La section 1 est ${orientation === "verticale" ? "en bas" : "à gauche"} (début du tricot).` : ""}</p>`;
 }
 
@@ -529,7 +535,7 @@ function UneJauge({ x, plusieurs, piece }) {
       <div class="jauge-plein" style=${`width:${Math.round(part * 100)}%`}></div>
       ${manque && html`<div class="jauge-manque"></div>`}
     </div>
-    ${manque && html`<${Encart} type="brique">Il manque environ ${Math.ceil(c.manque)} m de « ${x.laine?.nom} ». ${x.principale ? (piece === "jambieres" ? "Raccourcis les jambières, ou choisis un point moins gourmand (la laine est comptée pour la paire)." : piece === "bonnet" ? "Rends le bonnet moins haut, enlève le pompon, ou choisis un point moins gourmand." : piece === "snood" ? "Rends le snood moins haut ou moins large, ou choisis un point moins gourmand." : piece === "couverture" ? "Rends la couverture plus petite, ou choisis un point moins gourmand." : "Raccourcis l'écharpe, ou choisis un point moins gourmand.") : "Réduis la hauteur des blocs dans cette laine, ou prévois une pelote de plus."}<//>`}
+    ${manque && html`<${Encart} type="brique">Il manque environ ${Math.ceil(c.manque)} m de « ${x.laine?.nom} ». ${x.principale ? (piece === "jambieres" ? "Raccourcis les jambières, ou choisis un point moins gourmand (la laine est comptée pour la paire)." : piece === "bonnet" ? "Rends le bonnet moins haut, enlève le pompon, ou choisis un point moins gourmand." : piece === "snood" ? "Rends le snood moins haut ou moins large, ou choisis un point moins gourmand." : piece === "couverture" ? "Rends la couverture plus petite, ou choisis un point moins gourmand." : piece === "headband" ? "Rends le headband moins large, ou choisis un point moins gourmand." : "Raccourcis l'écharpe, ou choisis un point moins gourmand.") : "Réduis la hauteur des blocs dans cette laine, ou prévois une pelote de plus."}<//>`}
     ${c.statut === "juste" && html`<p class="note">Ça devrait suffire, mais de justesse.</p>`}
   </div>`;
 }
@@ -842,16 +848,16 @@ function AjoutBloc({ projet, couleur, surFermeture, surAjout }) {
         <button type="button" class="choix-carte" aria-pressed=${String(type === "bande")} onClick=${() => changerType("bande")}>
           <strong>Bande de point</strong><span>Une bande d'un autre point dans le corps</span>
         </button>
-        <button type="button" class="choix-carte" aria-pressed=${String(type === "bordure")} onClick=${() => changerType("bordure")}>
+        ${projet.type !== "headband" && html`<button type="button" class="choix-carte" aria-pressed=${String(type === "bordure")} onClick=${() => changerType("bordure")}>
           <strong>Bordure en plus</strong><span>Doubler une bordure</span>
-        </button>
+        </button>`}
       </div>
       <div class="atelier">
         ${enRond(projet)
           ? html`<${DessinSnood} projet=${apercu.projet} plan=${null} couleur=${couleur} blocChoisi=${apercu.blocId}
               largeurPx=${280} prefixe="ajout" reperes=${false} libelle="Aperçu du snood avec le nouveau bloc" />`
           : html`<${DessinEcharpe} projet=${apercu.projet} plan=${null} couleur=${couleur} blocChoisi=${apercu.blocId}
-              largeurPx=${300} prefixe="ajout" libelle="Aperçu de l'écharpe avec le nouveau bloc" />`}
+              largeurPx=${300} prefixe="ajout" boutsCousus=${projet.type === "headband"} libelle=${projet.type === "headband" ? "Aperçu du headband avec le nouveau bloc" : "Aperçu de l'écharpe avec le nouveau bloc"} />`}
       </div>
       <label class="champ">
         Où ?

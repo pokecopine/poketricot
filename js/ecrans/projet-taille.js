@@ -11,6 +11,7 @@ import {
   TAILLES_ECHARPE, LIMITES_ECHARPE, TAILLES_SNOOD, LIMITES_SNOOD, TOUR_MIN_TETE, tailleSnood, cheminEtape, calculerProjet, etapeParCle,
   TAILLES_BONNET, LIMITES_BONNET, AISANCE_BONNET, tailleBonnet, tourDuBonnet, avecRevers, avecPompon, BORD_BONNET,
   LONGUEURS_JAMBIERES, LIMITES_JAMBIERES, AISANCE_JAMBIERES, EXEMPLAIRES_JAMBIERES, tourDesJambieres, presetJambieres, avecModeJambieres,
+  TAILLES_HEADBAND, LIMITES_HEADBAND, avecTailleHeadband, fourchetteLargeur, ligneDeTaille,
   TAILLES_COUVERTURE, avecTailleCouverture, avecMontageCouverture, avecPanneauxCouverture, montageCouverture, largeursBordure,
 } from "../donnees/projets.js";
 import { pelotesEtPoids } from "../moteur/metrage.js";
@@ -26,6 +27,7 @@ export function EtapeTaille({ id }) {
   if (projet.statut !== "conception") return html`<${PatronDejaCree} projet=${projet} />`;
 
   if (projet.type === "couverture") return html`<${TailleCouverture} projet=${projet} laines=${laines} aiguilles=${aiguilles} echantillons=${echantillons} modifier=${modifier} />`;
+  if (projet.type === "headband") return html`<${TailleHeadband} projet=${projet} laines=${laines} aiguilles=${aiguilles} echantillons=${echantillons} modifier=${modifier} />`;
   if (projet.type === "jambieres") return html`<${TailleJambieres} projet=${projet} laines=${laines} aiguilles=${aiguilles} echantillons=${echantillons} modifier=${modifier} />`;
   if (projet.type === "bonnet") return html`<${TailleBonnet} projet=${projet} laines=${laines} aiguilles=${aiguilles} echantillons=${echantillons} modifier=${modifier} />`;
   if (projet.type === "snood") return html`<${TailleSnood} projet=${projet} laines=${laines} aiguilles=${aiguilles} echantillons=${echantillons} modifier=${modifier} />`;
@@ -249,6 +251,88 @@ function TailleBonnet({ projet, laines, aiguilles, echantillons, modifier }) {
           ? html`<${Encart} type="brique">Ton câble de ${formaterNombre(calcul.cable.cableCm, 0)} cm est trop court pour le magic loop : prends un câble de ${calcul.cable.conseille} cm.<//>`
           : html`<${Encart}>Tout le bonnet se tricote en <strong>magic loop</strong>${tailleMm ? `, sur ton aiguille de ${tailleMm} mm${aig?.cableCm ? ` à câble de ${formaterNombre(Number(aig.cableCm), 0)} cm` : ""}` : ""}.<//>`}
         <p class="note">Le bord (${pointBord ? pointBord.nom.charAt(0).toLowerCase() + pointBord.nom.slice(1) : "côtes 1/1"}) et le sommet sont compris ; tu pourras les changer à l'étape suivante.</p>
+      </div>
+      <div class="ecran-pied">
+        <button type="button" class="bouton-principal" onClick=${continuer}>Construire ma pièce</button>
+      </div>
+    </main>`;
+}
+
+const virgule = (x) => formaterNombre(x, Number.isInteger(x) ? 0 : 1);
+
+/**
+ * Étape 3 d'un headband en bande cousue (0.27.0, stories `29`) : les tailles du tableau de Deborah (dès 1 an)
+ * ou le tour de tête mesuré ; la longueur suit la taille (84 % du tour), la largeur se règle dans la fourchette.
+ */
+function TailleHeadband({ projet, laines, aiguilles, echantillons, modifier }) {
+  const t = projet.taille;
+  const laine = laines.find((l) => l.id === projet.laineId);
+  const aig = aiguilles.find((a) => a.id === projet.aiguillesId);
+  const calcul = calculerProjet({ projet, laine, aiguilles: aig, echantillons, laines });
+  const regler = (patch) => modifier((p) => avecTailleHeadband(p, patch));
+  const [min, max] = fourchetteLargeur(t);
+  const ligne = ligneDeTaille(t);
+  const mesure = t.preset === "mesure";
+  async function continuer() {
+    await modifier((p) => ({ ...p, etape: Math.max(p.etape, 4) }));
+    naviguer(cheminEtape(projet, 4));
+  }
+  const plan = calcul?.ok ? calcul.plan : null;
+  const metres = calcul?.metrage?.metres;
+  const pelotes = metres ? pelotesEtPoids(metres, laine).pelotes : null;
+  return html`
+    <main class="ecran">
+      <${EnTeteEtape} titre=${projet.nom} numero=${3} secours=${cheminEtape(projet, 2)} />
+      <div class="ecran-contenu">
+        ${TAILLES_HEADBAND.map(
+          (l) => html`<button type="button" class="choix-taille" aria-pressed=${String(t.preset === l.preset)} onClick=${() => regler({ preset: l.preset })}>
+            <span class="ligne-element-texte">
+              <span class="ligne-element-nom">${l.nom}</span>
+              <span class="ligne-element-detail">Tour de tête ${l.tete[0]} à ${l.tete[1]} cm</span>
+            </span>
+            <span style=${t.preset === l.preset ? "font-weight:700" : "color:var(--texte-2)"}>${virgule(l.longueurCm)} cm</span>
+          </button>`
+        )}
+        <button type="button" class="choix-taille" aria-pressed=${String(mesure)} onClick=${() => regler({ preset: "mesure" })}>
+          <span class="ligne-element-texte">
+            <span class="ligne-element-nom">Tour de tête mesuré</span>
+            <span class="ligne-element-detail">Mesure au-dessus des oreilles et des sourcils</span>
+          </span>
+          <span style=${mesure ? "font-weight:700" : "color:var(--texte-2)"}>${mesure ? `${t.teteCm} cm` : "— cm"}</span>
+        </button>
+        <section class="carte-bloc" aria-labelledby="titre-ajuster">
+          <h2 id="titre-ajuster" style="font-size:18px">Ajuster</h2>
+          ${mesure && html`<div class="reglage">
+            <span>Tour de tête</span>
+            <div class="compteur">
+              <button type="button" aria-label="Tour de tête plus petit de 1 cm" disabled=${t.teteCm <= LIMITES_HEADBAND.tete[0]} onClick=${() => regler({ teteCm: t.teteCm - 1 })}>−</button>
+              <output aria-live="polite">${t.teteCm} cm</output>
+              <button type="button" aria-label="Tour de tête plus grand de 1 cm" disabled=${t.teteCm >= LIMITES_HEADBAND.tete[1]} onClick=${() => regler({ teteCm: t.teteCm + 1 })}>+</button>
+            </div>
+          </div>`}
+          <div class="reglage">
+            <span>Largeur<span class="note" style="display:block">de ${virgule(min)} à ${virgule(max)} cm${mesure ? ` (${ligne.nom.toLowerCase()})` : ""}</span></span>
+            <div class="compteur">
+              <button type="button" aria-label="Moins large de 0,5 cm" disabled=${t.largeurCm <= min} onClick=${() => regler({ largeurCm: t.largeurCm - 0.5 })}>−</button>
+              <output aria-live="polite">${virgule(t.largeurCm)} cm</output>
+              <button type="button" aria-label="Plus large de 0,5 cm" disabled=${t.largeurCm >= max} onClick=${() => regler({ largeurCm: t.largeurCm + 0.5 })}>+</button>
+            </div>
+          </div>
+          ${!calcul
+            ? html`<${Resultat} calcul=${calcul} />`
+            : !calcul.ok
+            ? html`<${Encart} type="brique">${calcul.erreurs[0]?.message}<//>`
+            : html`<div aria-live="polite" style="display:flex;flex-direction:column;gap:8px">
+                <${Encart}>
+                  Ton headband fera <strong>${virgule(t.longueurCm)} cm de long</strong> : environ 84 % du tour de tête, pour qu'il tienne.
+                  ${calcul.echantillon ? " Avec ton échantillon : " : " Estimation, en attendant ton échantillon : "}
+                  <strong>${plan.montage.mailles} mailles</strong> à monter, environ <strong>${plan.rangs.length} rangs</strong>.
+                <//>
+                <p class="note">Dimensions réelles : ${formaterNombre(plan.largeur.reelleCm)} × ${formaterNombre(plan.longueur.reelleCm)} cm${metres ? ` · environ ${metres} m de laine${pelotes ? `, soit ${pelotes} pelote${pelotes > 1 ? "s" : ""}` : ""}, fil de couture compris` : ""}.</p>
+                ${calcul.explications.map((e) => html`<p class="note">${e.charAt(0).toUpperCase() + e.slice(1)}${e.endsWith(".") ? "" : "."}</p>`)}
+              </div>`}
+        </section>
+        <p class="note">Tout dans ton point, sans bordure : les deux bouts seront cousus derrière la tête.</p>
       </div>
       <div class="ecran-pied">
         <button type="button" class="bouton-principal" onClick=${continuer}>Construire ma pièce</button>

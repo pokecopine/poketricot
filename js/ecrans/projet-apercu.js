@@ -8,6 +8,7 @@ import { EnTeteEtape, useProjet } from "../composants/etape.js";
 import { Piece3D } from "../composants/piece3d.js";
 import { Snood3D } from "../composants/snood3d.js";
 import { Bonnet3D } from "../composants/bonnet3d.js";
+import { Headband3D } from "../composants/headband3d.js";
 import { Jambiere3D } from "../composants/jambiere3d.js";
 import { Couverture3D } from "../composants/couverture3d.js";
 import { texteLaineCouverture } from "./projet-taille.js";
@@ -16,7 +17,7 @@ import { PatronDejaCree } from "./patron.js";
 import { pointParId } from "../catalogue/points.js";
 import { formaterNombre } from "../donnees/reserve.js";
 import { genererPatron, nouveauSuivi, texteReversible } from "../moteur/patron.js";
-import { cheminEtape, calculerProjet, etatCreationPatron, lainesDuProjet, toursPortes, enRond, TAILLES_COUVERTURE } from "../donnees/projets.js";
+import { cheminEtape, calculerProjet, etatCreationPatron, lainesDuProjet, toursPortes, enRond, TAILLES_COUVERTURE, teteDuHeadband } from "../donnees/projets.js";
 import { pelotesEtPoids } from "../moteur/metrage.js";
 
 const COULEUR_PAR_DEFAUT = "#D07E5B";
@@ -61,6 +62,7 @@ export function EtapeApercu({ id }) {
   const jambieres = projet.type === "jambieres";
   const snood = enRond(projet);
   const couverture = projet.type === "couverture";
+  const headband = projet.type === "headband";
 
   async function creer() {
     if (!etat.possible || enCours) return;
@@ -92,7 +94,7 @@ export function EtapeApercu({ id }) {
 
   return html`
     <main class="ecran">
-      <${EnTeteEtape} titre=${couverture ? projet.nom : jambieres ? "Tes jambières, terminées" : bonnet ? "Ton bonnet, terminé" : snood ? "Ton snood, terminé" : "Ton écharpe, terminée"} numero=${5} secours=${cheminEtape(projet, 4)} />
+      <${EnTeteEtape} titre=${couverture ? projet.nom : headband ? "Ton headband, terminé" : jambieres ? "Tes jambières, terminées" : bonnet ? "Ton bonnet, terminé" : snood ? "Ton snood, terminé" : "Ton écharpe, terminée"} numero=${5} secours=${cheminEtape(projet, 4)} />
       <div class="ecran-contenu">
         ${couverture && html`<p class="note" style="margin-top:-6px">${[corps ? `Corps en ${minuscule(corps.nom)}` : null, pointParId(projet.blocs.find((b) => b.id === "bas")?.pointId) ? `bordure en ${minuscule(pointParId(projet.blocs.find((b) => b.id === "bas").pointId).nom)}` : null].filter(Boolean).join(" · ")}</p>`}
         ${plan && couverture
@@ -102,6 +104,13 @@ export function EtapeApercu({ id }) {
                 <strong>${formaterNombre(plan.largeur.reelleCm, 0)} × ${formaterNombre(plan.longueur.reelleCm, 0)} cm</strong></div>
               <span class="note">${plan.panneaux ? `En ${plan.panneaux.length} panneaux cousus` : "En une pièce"}${m && pelotesEtPoids(m.metres, laine).pelotes ? ` · environ ${pelotesEtPoids(m.metres, laine).pelotes} pelotes` : m ? ` · ${texteLaineCouverture(m.metres, laine).toLowerCase()}` : ""}</span>
             </div>`
+          : plan && headband
+          ? html`<${Headband3D} key="headband" projet=${projet} plan=${plan} couleur=${couleur} laines=${laines} densites=${calcul.densites} />
+            <div class="chiffres-cles chiffres-snood">
+              <div><strong>${formaterNombre(plan.longueur.reelleCm, 1)} × ${formaterNombre(plan.largeur.reelleCm, 1)} cm</strong><span>longueur × largeur</span></div>
+              <div><strong>${formaterNombre(teteDuHeadband(projet.taille), 0)} cm</strong><span>sur une tête de</span></div>
+            </div>
+            <p class="note">La bande est posée sur la tête, bien tendue, la couture derrière. Elle ne glisse pas et ne tombe pas.</p>`
           : plan && jambieres
           ? html`<${Jambiere3D} key=${`jambiere-${projet.mode}`} projet=${projet} plan=${plan} couleur=${couleur} laines=${laines} densites=${calcul.densites} />
             <div class="chiffres-cles chiffres-snood">
@@ -127,9 +136,9 @@ export function EtapeApercu({ id }) {
               choix=${[{ valeur: "barre", libelle: "Sur une barre" }, { valeur: "cou", libelle: "Autour du cou" }]} />
             <${Piece3D} key=${pose} projet=${projet} plan=${plan} couleur=${couleur} laines=${laines} densites=${calcul.densites} face=${face} pose=${pose} />
             <p class="note vitrine-mesures">${formaterNombre(plan.largeur.reelleCm, 0)} × ${formaterNombre(plan.longueur.reelleCm, 0)} cm${corps ? ` · ${minuscule(corps.nom)}` : ""}</p>`
-          : html`<${Encart} type="brique">${couverture ? "La couverture" : jambieres ? "La jambière" : bonnet ? "Le bonnet" : snood ? "Le snood" : "L'écharpe"} s'affichera en 3D dès que les mailles tombent juste (voir ci-dessous).<//>`}
+          : html`<${Encart} type="brique">${couverture ? "La couverture" : headband ? "Le headband" : jambieres ? "La jambière" : bonnet ? "Le bonnet" : snood ? "Le snood" : "L'écharpe"} s'affichera en 3D dès que les mailles tombent juste (voir ci-dessous).<//>`}
 
-        ${!snood && !jambieres && !couverture && corps && !corps.proprietes.reversible &&
+        ${!snood && !jambieres && !couverture && !headband && corps && !corps.proprietes.reversible &&
         html`<${Onglets} libelle=${snood ? "Côté du snood" : "Côté de l'écharpe"} valeur=${face} surChoix=${setFace}
           choix=${[{ valeur: "endroit", libelle: "Endroit" }, { valeur: "envers", libelle: "Envers" }]} />`}
 

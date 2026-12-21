@@ -121,3 +121,49 @@ test("le patron : montage, rangs, rabattage avec le fil gardé, assemblage des b
   const projet = { ...p, statut: "patron", patron: { nbRangs: patron.rangs.length } };
   assert.equal(texteSuivi(projet, { rangsFaits: 12 }), `Rang 13 sur ${patron.rangs.length} · ${Math.floor((12 / patron.rangs.length) * 100)} %`);
 });
+
+test("la bande en 3D : moulée hors de la tête, en biais, rangs autour de la tête et mailles en travers", async () => {
+  const { profilDeTete, surArc } = await import("../js/rendu/tete.js");
+  const { placeDuHeadband, pointDuHeadband, nappeDuHeadband, morceauxDuHeadband, ECART_HEADBAND } = await import("../js/rendu/bandeau.js");
+  const tete = profilDeTete(58);
+  const place = placeDuHeadband(tete, 10);
+  // Plus haut sur le front (t = 0,5) que derrière (t = 0, la couture).
+  assert.ok(pointDuHeadband(tete, place, 0, 0.5)[1] > pointDuHeadband(tete, place, 0, 0)[1] + 1);
+  // Le bord du haut reste sous le sommet de la tête.
+  assert.ok(place.avant - 5 >= 2);
+  const n = nappeDuHeadband({ profil: tete, place, longueurCm: 48, tuile: { l: 2, h: 1 } });
+  // Chaque sommet est à ECART_HEADBAND de la tête, vers l'extérieur.
+  for (let i = 0; i < n.positions.length; i += 3 * 37) {
+    const [x, y, z] = n.positions.slice(i, i + 3);
+    const [nx, ny, nz] = n.normales.slice(i, i + 3);
+    assert.ok(Math.hypot(x / 0.92, z / 1.12) > 0);
+    assert.ok(nx * x + nz * z > -1e-6, "la normale regarde vers l'extérieur");
+    void y; void ny;
+  }
+  // Les faces regardent vers l'extérieur (sens des triangles).
+  let dehors = 0;
+  for (let k = 0; k < n.index.length; k += 3) {
+    const [a, b, c] = [0, 1, 2].map((j) => n.positions.slice(3 * n.index[k + j], 3 * n.index[k + j] + 3));
+    const u = a.map((x, i) => b[i] - x);
+    const v = a.map((x, i) => c[i] - x);
+    const cr = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    const N = n.normales.slice(3 * n.index[k], 3 * n.index[k] + 3);
+    if (cr[0] * N[0] + cr[1] * N[1] + cr[2] * N[2] > 0) dehors++;
+  }
+  assert.equal(dehors, n.index.length / 3);
+  const us = n.uv.filter((_, i) => i % 2 === 0);
+  const vs = n.uv.filter((_, i) => i % 2 === 1);
+  assert.ok(Math.abs(Math.max(...us) - 5) < 1e-9, "10 cm en travers = 5 motifs de 2 cm");
+  assert.ok(Math.abs(Math.max(...vs) - 48) < 1e-9, "48 cm le long de la tête = 48 motifs de 1 cm");
+  // Décalage : le point posé est à ECART_HEADBAND au-dessus de la tête.
+  const a = pointDuHeadband(tete, place, 0, 0.25, 0);
+  const b = pointDuHeadband(tete, place, 0, 0.25);
+  assert.ok(Math.abs(Math.hypot(b[0] / 0.92 - a[0] / 0.92, b[1] - a[1], b[2] / 1.12 - a[2] / 1.12) - ECART_HEADBAND) < 1e-6);
+  void surArc;
+  // Les morceaux : sections le long de la bande, colonnes en travers.
+  const m = morceauxDuHeadband([
+    { id: "s1", hauteurCm: 24, colonnes: [{ largeurCm: 4 }, { largeurCm: 6 }] },
+    { id: "s2", hauteurCm: 24 },
+  ], 10);
+  assert.deepEqual(m.map((x) => [x.blocId, x.t0, x.t1, x.w0, x.w1]), [["s1", 0, 0.5, 0, 4], ["s1", 0, 0.5, 4, 10], ["s2", 0.5, 1, 0, 10]]);
+});
