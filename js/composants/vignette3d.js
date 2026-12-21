@@ -14,9 +14,9 @@ import { ouvrirVignettes, empreinteDessin, cleVignette } from "../donnees/vignet
 /**
  * Version du dessin 3D des vignettes. À augmenter à chaque changement du rendu 3D d'un point
  * (un lot de la 3D fidèle, la lumière, le cadrage…) : toutes les vignettes gardées seront refaites.
- * 1 = 0.25.0 (lots 1 et 2 de la 3D fidèle).
+ * 1 = 0.25.0 (lots 1 et 2 de la 3D fidèle) ; 2 = 0.26.0 (lot 3 : torsades).
  */
-export const VERSION_DESSIN = 1;
+export const VERSION_DESSIN = 2;
 
 const TAILLE_ECHANTILLON = { mailles: 12, rangs: 14, max: 360 };
 const COTE_PX = 384; // côté de la photo (pixels réels)

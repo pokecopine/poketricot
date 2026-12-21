@@ -264,7 +264,7 @@ export function Echantillon3D({ point, couleur, face = "endroit", hauteur = 320 
       ${etat === "pret" &&
       html`<p class="note">
         Glisse un doigt pour tourner l'échantillon, pince pour zoomer.
-        ${!fidele && html` <strong>Aperçu approché</strong> : les torsades ne sont pas encore dessinées fil par fil.`}
+        ${!fidele && html` <strong>Aperçu approché</strong> : ce point n’est pas encore dessiné fil par fil.`}
       </p>`}
     </div>`;
 }
