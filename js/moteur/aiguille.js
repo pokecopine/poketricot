@@ -4,7 +4,7 @@
 import { formaterNombre } from "../donnees/reserve.js";
 
 /** Pièces qui doivent tenir (−1) ou rester souples (+1). */
-export const TENDANCE_PIECE = { bonnet: -1, jambieres: -1, couverture: 1 };
+export const TENDANCE_PIECE = { bonnet: -1, jambieres: -1, couverture: 1, headband: -1 };
 /** Familles de points qui serrent mieux plus fin (−1) ou s'ouvrent plus gros (+1). */
 export const TENDANCE_FAMILLE = { cotes: -1, torsades: -1, ajoures: 1 };
 
@@ -14,12 +14,14 @@ const PIECES = {
   bonnet: { une: "un bonnet", accord: "il" },
   jambieres: { une: "des jambières", accord: "elles" },
   couverture: { une: "une couverture", accord: "elle" },
+  headband: { une: "un headband", accord: "il" },
 };
 
 const RAISON_PIECE = {
   bonnet: "pour qu'il tienne bien",
   jambieres: "pour qu'elles tiennent bien",
   couverture: "pour qu'elle reste souple",
+  headband: "pour qu'il tienne bien",
 };
 const RAISON_FAMILLE = {
   cotes: "pour des côtes bien serrées",

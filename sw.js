@@ -2,7 +2,7 @@
 // À chaque publication, changer VERSION (identique à js/version.js : un test le vérifie).
 // Tout nouveau fichier de l'application doit être ajouté à FICHIERS (un test le vérifie aussi).
 
-const VERSION = "0.26.0";
+const VERSION = "0.27.0";
 const CACHE = "createur-patrons-" + VERSION;
 
 const FICHIERS = [
@@ -41,6 +41,7 @@ const FICHIERS = [
   "js/composants/snood3d.js",
   "js/composants/bonnet3d.js",
   "js/composants/jambiere3d.js",
+  "js/composants/headband3d.js",
   "js/composants/couverture3d.js",
   "js/composants/vignette3d.js",
   "js/composants/texture.js",
@@ -48,6 +49,7 @@ const FICHIERS = [
   "js/catalogue/cotes.js",
   "js/catalogue/laine.js",
   "js/catalogue/jambieres.js",
+  "js/catalogue/headband.js",
   "js/catalogue/criteres.js",
   "js/catalogue/fiche.js",
   "js/catalogue/comparer.js",
@@ -71,6 +73,7 @@ const FICHIERS = [
   "js/moteur/plan-rond.js",
   "js/moteur/plan-bonnet.js",
   "js/moteur/plan-jambieres.js",
+  "js/moteur/plan-headband.js",
   "js/moteur/plan-couverture.js",
   "js/moteur/patron.js",
   "js/moteur/simulateur.js",
@@ -80,6 +83,7 @@ const FICHIERS = [
   "js/rendu/tube.js",
   "js/rendu/tete.js",
   "js/rendu/jambe.js",
+  "js/rendu/bandeau.js",
   "js/rendu/couverture.js",
   "js/rendu/cuisson.js",
   "js/rendu/occlusion.js",

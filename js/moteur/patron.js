@@ -127,6 +127,11 @@ export const TECHNIQUES_PATRON = {
     explication:
       "Pose la pièce à plat, endroit vers toi, et rapproche les deux bords côte à côte. Enfile le fil gardé au montage dans l'aiguille à laine. Entre la maille de couture et la maille d'à côté, il y a un petit brin horizontal à chaque rang. Prends ce brin sur un bord, puis le brin du même rang sur l'autre bord, puis le brin du rang suivant sur le premier bord, et ainsi de suite, en remontant d'un rang à chaque fois. Tous les 2 cm, tire doucement le fil : les bords se rejoignent et les mailles de couture passent à l'intérieur. Ne serre pas trop, la couture doit s'étirer comme le tricot. En haut, fais un petit point pour bloquer et rentre le fil à l'intérieur.",
   },
+  coutureBouts: {
+    titre: "Coudre les deux bouts (couture invisible)",
+    explication:
+      "Pose la bande à plat, l'endroit face à toi, sans la vriller, et approche les deux bouts l'un de l'autre : le bord monté d'un côté, le bord rabattu de l'autre. Enfile le fil gardé au rabattage dans l'aiguille à laine. Sur un bout, juste à côté du bord, prends une maille entière (ses deux brins, le petit V) ; puis, en face, sur l'autre bout, la maille de la même colonne. Reviens sur le premier bout, dans la maille d'à côté, et ainsi de suite, colonne par colonne, d'un côté de la bande à l'autre. Dans un point à bosses (mousse, riz), prends la petite bosse juste à côté du bord. Tous les 2 ou 3 points, tire doucement le fil : les bords se rejoignent et la couture ressemble à un rang de plus. Ne serre pas trop. Fais un petit point pour bloquer et rentre le fil sur l'envers.",
+  },
   rabattageJambiere: {
     titre: "Rabattage souple",
     explication:
@@ -322,7 +327,10 @@ function genererPatronSimple({
   const approximatif = !dCorps || dCorps.statut !== "mesuree";
   const rond = plan.mode === "rond";
   const motRang = rond ? "tour" : "rang";
-  const piece = { echarpe: "l'écharpe", snood: "le snood", bonnet: "le bonnet", jambieres: "chaque jambière", couverture: "la couverture" }[plan.type] || "la pièce";
+  const piece = { echarpe: "l'écharpe", snood: "le snood", bonnet: "le bonnet", jambieres: "chaque jambière", couverture: "la couverture", headband: "le headband" }[plan.type] || "la pièce";
+  // Headband en bande cousue (0.27.0) : les deux bouts cousus derrière la tête après le rabattage.
+  const headband = plan.type === "headband";
+  const filBouts = headband && plan.couture ? plan.couture.filCm : null;
   // Couverture (0.21.0) : une pièce, ou un panneau avec une maille de couture du côté cousu.
   const couverture = plan.type === "couverture";
   const cousu = couverture && (plan.bords?.droite?.lisiere === "couture" || plan.bords?.gauche?.lisiere === "couture");
@@ -519,7 +527,7 @@ function genererPatronSimple({
     `Aiguilles circulaires de ${formaterNombre(lireNombre(aiguilles.tailleMm), 2)} mm${lireNombre(aiguilles.cableCm) ? `, câble ${formaterNombre(lireNombre(aiguilles.cableCm), 0)} cm` : ""} (${magicLoop ? "on tricote en rond, en magic loop : câble de 80 cm conseillé" : rond ? "on tricote en rond" : "on tricote à plat, en allers-retours"})`,
     ...(rond ? ["Un marqueur de début de tour (un anneau ou un bout de laine d'une autre couleur)"] : []),
     ...(bonnet && plan.pompon ? [`Un morceau de carton pour le pompon (deux disques de ${formaterNombre(plan.pompon.cm, 0)} cm)`] : []),
-    couture ? "Une aiguille à laine pour la couture et pour rentrer les fils" : "Une aiguille à laine pour rentrer les fils",
+    couture || filBouts ? "Une aiguille à laine pour la couture et pour rentrer les fils" : "Une aiguille à laine pour rentrer les fils",
     "Une paire de ciseaux",
   ];
   if (exemplaires > 1) materiel.unshift(`Ce patron décrit une jambière : tricote-le ${exemplaires} fois pour la paire (la laine est comptée pour les deux)`);
@@ -590,7 +598,7 @@ function genererPatronSimple({
     : {
       cle: "rabattage", titre: "Rabattage",
       detail: `Rabattre les ${plan.rabattage.mailles} mailles, souplement`,
-      texte: `Sur l'${dernierRang.cote === "E" ? "envers" : "endroit"}, rabats les ${plan.rabattage.mailles} mailles avec le rabattage ${jambieres || couverture ? "souple" : "simple"}, en tricotant chaque maille comme elle se présente.${cousu ? " Coupe le fil en gardant 50 cm : il servira pour la couture." : ""}`,
+      texte: `Sur l'${dernierRang.cote === "E" ? "envers" : "endroit"}, rabats les ${plan.rabattage.mailles} mailles avec le rabattage ${jambieres || couverture ? "souple" : "simple"}, en tricotant chaque maille comme elle se présente.${cousu ? " Coupe le fil en gardant 50 cm : il servira pour la couture." : ""}${filBouts ? ` Coupe le fil en gardant ${formaterNombre(filBouts, 0)} cm : il servira à coudre les deux bouts.` : ""}`,
       techniques: ["rabattage"],
     });
   if (couture) {
@@ -599,6 +607,14 @@ function genererPatronSimple({
       detail: "Coudre au point de matelas, du bas vers le haut",
       texte: `Ferme la jambière par une couture au point de matelas, du bas vers le haut, avec le fil gardé au montage (environ ${filCouture}) : ${plan.rangs.length} rangs à coudre, endroit vers toi.`,
       techniques: ["matelas"],
+    });
+  }
+  if (filBouts) {
+    etapes.push({
+      cle: "assemblage", titre: "Assemblage",
+      detail: "Coudre les deux bouts ensemble",
+      texte: `Couds les deux bouts de la bande l'un contre l'autre, bord monté contre bord rabattu, avec le fil gardé au rabattage : ${plan.montage.mailles} mailles à prendre de chaque côté, l'endroit face à toi, sans vriller la bande. La couture se porte derrière la tête.`,
+      techniques: ["coutureBouts"],
     });
   }
   // Une petite pelote = 2 bouts (début et fin) ; le bloc en intarsia était compté comme une seule laine.
@@ -625,6 +641,9 @@ function genererPatronSimple({
     delete techniques.porte;
   }
   for (const c of ["rabattageSouple", "rabattageJambiere", "filsRond", "blocageRond", "couture"]) delete techniques[c];
+  if (!filBouts) delete techniques.coutureBouts;
+  if (headband) delete techniques.lisiere;
+  if (headband) techniques.blocage = { ...techniques.blocage, explication: techniques.blocage.explication.replace("l'écharpe", "le headband").replace("étale-la", "étale-le").replace("laisse-la", "laisse-le").replace("Presse-la", "Presse-le") };
   if (!couture && !cousu) delete techniques.matelas;
   if (!rond) for (const c of ["joindre", "marqueur", "laineRond", "porteRond"]) delete techniques[c];
   if (!bonnet) for (const c of [...(magicLoop ? [] : ["magicLoop"]), "sommet", "fermeture", "pompon"]) delete techniques[c];
@@ -699,9 +718,11 @@ function genererPatronSimple({
     bandesLaterales: plan.bandesLaterales,
     ...(bonnet ? { revers: plan.revers, sommet: plan.sommet, pompon: plan.pompon } : {}),
     ...(jambieres ? { exemplaires, couture } : {}),
+    ...(headband ? { forme: plan.forme || "cousue", couture: plan.couture } : {}),
     resume: majuscule(resumeBlocs.join(", ")) + (bonnet && plan.pompon ? `, pompon de ${formaterNombre(plan.pompon.cm, 0)} cm` : "") + (bonnet && plan.revers ? ", revers replié" : "")
       + (jambieres ? `${couture ? ", à plat avec une couture" : ", en magic loop"} ; à tricoter ${exemplaires} fois` : "")
-      + (couverture && plan.bandesLaterales ? `, bordure de côté de ${plan.bandesLaterales.mailles} mailles` : "") + ".",
+      + (couverture && plan.bandesLaterales ? `, bordure de côté de ${plan.bandesLaterales.mailles} mailles` : "")
+      + (headband ? " ; bande cousue derrière la tête" : "") + ".",
     metrage: metrage ? { metres: metrage.metres, methode: metrage.methode } : null,
     laineSuffit: laineSuffit ? { statut: laineSuffit.statut, disponible: laineSuffit.disponible } : null,
     verification: { ok: true, verifieLe: maintenant.toISOString() },
@@ -719,6 +740,11 @@ export function texteReversible(point, piece = "echarpe") {
     return point.proprietes.reversible
       ? `${majuscule(nomAvecArticle(point))} est réversible : la couverture est belle des deux côtés`
       : `${majuscule(nomAvecArticle(point))} a un envers différent : la couverture a un beau côté`;
+  }
+  if (piece === "headband") {
+    return point.proprietes.reversible
+      ? `${majuscule(nomAvecArticle(point))} est réversible : le headband est joli des deux côtés`
+      : `${majuscule(nomAvecArticle(point))} a un envers différent : il reste contre la tête`;
   }
   if (piece === "jambieres") {
     return point.proprietes.reversible

@@ -9,6 +9,7 @@ import { planSnood, cableTropLong } from "../moteur/plan-rond.js";
 import { planBonnet, cableMagicLoop } from "../moteur/plan-bonnet.js";
 import { planJambiere, AISANCE_JAMBIERES, EXEMPLAIRES_JAMBIERES } from "../moteur/plan-jambieres.js";
 import { planCouverture, montageConseille, PANNEAUX } from "../moteur/plan-couverture.js";
+import { planHeadband } from "../moteur/plan-headband.js";
 import { maillesMinimum, maillesConviennent, convertirEnRond } from "../moteur/simulateur.js";
 import { repartirMailles, maillesVoisines, totauxEgaux, COLONNES_MIN, COLONNES_MAX } from "../moteur/colonnes.js";
 import { metrageNecessaire, comparerALaLaine } from "../moteur/metrage.js";
@@ -28,13 +29,13 @@ export const ETAPES = [
 export const etapeParCle = (cle) => ETAPES.find((e) => e.cle === cle) || ETAPES[0];
 export const cheminEtape = (projet, numero = projet.etape) => `/projet/${encodeURIComponent(projet.id)}/${ETAPES[numero - 1].cle}`;
 
-export const TYPES_DISPONIBLES = ["echarpe", "snood", "bonnet", "jambieres", "couverture"];
+export const TYPES_DISPONIBLES = ["echarpe", "snood", "bonnet", "jambieres", "couverture", "headband"];
 
 /** La pièce se tricote-t-elle en rond ? */
 export const enRond = (projet) => projet?.type === "snood" || projet?.type === "bonnet" || projet?.mode === "rond";
 
 /** Nom de la pièce pour les phrases : « le snood », « le bonnet », « l'écharpe ». */
-export const nomPiece = (projet) => ({ snood: "le snood", bonnet: "le bonnet", jambieres: "la jambière", couverture: "la couverture" })[projet?.type] || "l'écharpe";
+export const nomPiece = (projet) => ({ snood: "le snood", bonnet: "le bonnet", jambieres: "la jambière", couverture: "la couverture", headband: "le headband" })[projet?.type] || "l'écharpe";
 
 // ---------------- Couverture (E4, 0.21.0) ----------------
 
@@ -178,6 +179,68 @@ export function avecModeJambieres(projet, mode) {
   return { ...projet, mode: plat ? "plat" : "rond", lisieres: plat ? "couture" : "aucune" };
 }
 
+// ---------------- Headband (E4, 0.27.0) ----------------
+
+/**
+ * Tailles du headband (tableau de Deborah du 26/11, dès 1 an) : tour de tête, longueur au milieu de la fourchette,
+ * largeur conseillée (réglable dedans, proposée au milieu).
+ */
+export const TAILLES_HEADBAND = [
+  { preset: "1-3", nom: "1 à 3 ans", tete: [45, 50], longueurCm: 40.5, largeur: [7, 8] },
+  { preset: "3-12", nom: "3 à 12 ans", tete: [50, 55], longueurCm: 44.5, largeur: [8, 9] },
+  { preset: "adulte", nom: "Ado / adulte", tete: [55, 61], longueurCm: 48, largeur: [9, 11] },
+];
+/** Tour de tête mesuré : comme le bonnet (décision du 21/12). */
+export const LIMITES_HEADBAND = { tete: [40, 66] };
+/** La longueur à tricoter fait environ 84 % du tour de tête (tableau de Deborah). */
+export const RAPPORT_HEADBAND = 0.84;
+
+const demi = (x) => Math.round(x * 2) / 2;
+
+/** La ligne du tableau d'un tour de tête : la première dont le tour maximal l'atteint ; au-delà, la dernière. */
+export function ligneHeadband(teteCm) {
+  return TAILLES_HEADBAND.find((t) => teteCm <= t.tete[1]) || TAILLES_HEADBAND.at(-1);
+}
+
+/** La ligne d'une taille de headband (toute faite ou mesurée). */
+export function ligneDeTaille(taille) {
+  if (taille?.preset === "mesure") return ligneHeadband(taille.teteCm || 56);
+  return TAILLES_HEADBAND.find((t) => t.preset === taille?.preset) || TAILLES_HEADBAND.at(-1);
+}
+
+/** Longueur à tricoter : celle de la ligne, ou 84 % du tour mesuré (au demi-centimètre). */
+export const longueurHeadband = (taille) =>
+  taille?.preset === "mesure" ? demi(RAPPORT_HEADBAND * (taille.teteCm || 56)) : ligneDeTaille(taille).longueurCm;
+
+/** Fourchette de largeur [min, max] de la taille. */
+export const fourchetteLargeur = (taille) => ligneDeTaille(taille).largeur;
+
+/** Tour de tête de l'aperçu : le tour mesuré, sinon le milieu de la ligne. */
+export const teteDuHeadband = (taille) =>
+  taille?.preset === "mesure" ? taille.teteCm : (ligneDeTaille(taille).tete[0] + ligneDeTaille(taille).tete[1]) / 2;
+
+export function tailleHeadband(preset = "adulte") {
+  const t = TAILLES_HEADBAND.find((x) => x.preset === preset) || TAILLES_HEADBAND.at(-1);
+  return { forme: "cousue", preset: t.preset, teteCm: null, longueurCm: t.longueurCm, largeurCm: (t.largeur[0] + t.largeur[1]) / 2 };
+}
+
+/**
+ * Change la taille : un preset, un tour mesuré (teteCm) ou la largeur (dans la fourchette, par 0,5 cm).
+ * Changer de taille ou de tour remet la largeur au milieu de la fourchette quand la ligne change.
+ */
+export function avecTailleHeadband(projet, { preset, teteCm, largeurCm }) {
+  const t = projet.taille || tailleHeadband();
+  let suite = { ...t };
+  if (preset === "mesure") suite = { ...suite, preset: "mesure", teteCm: t.teteCm || ligneDeTaille(t).tete[1] - 1 };
+  else if (preset) suite = { ...suite, preset, teteCm: null };
+  if (teteCm !== undefined) suite = { ...suite, preset: "mesure", teteCm: borne(Math.round(teteCm), LIMITES_HEADBAND.tete) };
+  const [min, max] = fourchetteLargeur(suite);
+  if (largeurCm !== undefined) suite.largeurCm = Math.min(max, Math.max(min, demi(largeurCm)));
+  else if (ligneDeTaille(suite) !== ligneDeTaille(t) || !(suite.largeurCm >= min && suite.largeurCm <= max)) suite.largeurCm = (min + max) / 2;
+  suite.longueurCm = longueurHeadband(suite);
+  return { ...projet, taille: suite };
+}
+
 // ---------------- Bonnet (E4, 0.17.0) ----------------
 
 /** Le bonnet est tricoté 5 cm plus petit que la tête : il serre un peu pour tenir (aisance négative). */
@@ -300,6 +363,10 @@ export function blocsParDefaut(pointPrincipal = "", type = "echarpe") {
       { id: "haut", zone: "haut", pointId: "cotes-1-1", hauteurCm: BORD_JAMBIERES },
     ];
   }
+  if (type === "headband") {
+    // Headband en bande cousue (0.27.0) : tout dans le point principal, sans bordure ni bandes latérales (21/12).
+    return [{ id: "corps", zone: "corps", pointId: pointPrincipal }];
+  }
   if (type === "bonnet") {
     // Bonnet (0.17.0) : un bord de 5 cm en côtes 1/1, puis le corps ; le sommet suit le corps.
     return [
@@ -340,6 +407,25 @@ export function nouveauProjet({ type = "echarpe", nom = "" } = {}) {
       mode: "plat",
       lisieres: "aucune",
       blocs: blocsParDefaut("", "couverture"),
+    };
+  }
+  if (type === "headband") {
+    return {
+      nom: nom.trim() || "Headband",
+      nomAuto: !nom.trim(),
+      type,
+      statut: "conception",
+      etape: 1,
+      laineId: "",
+      autresLaines: [],
+      aiguillesId: "",
+      pointPrincipal: "",
+      echantillonId: "",
+      sansEchantillon: false,
+      taille: tailleHeadband(),
+      mode: "plat",
+      lisieres: "aucune",
+      blocs: blocsParDefaut("", "headband"),
     };
   }
   if (type === "jambieres") {
@@ -430,7 +516,7 @@ export function nomCouleurLaine(hex) {
 export function nomPropose(type, laine, taille = null) {
   const base = type === "couverture" && taille?.preset === "plaid"
     ? "Plaid"
-    : { echarpe: "Écharpe", snood: "Snood", bonnet: "Bonnet", jambieres: "Jambières", couverture: "Couverture" }[type] || "Projet";
+    : { echarpe: "Écharpe", snood: "Snood", bonnet: "Bonnet", jambieres: "Jambières", couverture: "Couverture", headband: "Headband" }[type] || "Projet";
   const c = laine ? nomCouleurLaine(laine.couleur) : "";
   return c ? `${base} ${c}` : base;
 }
@@ -736,6 +822,8 @@ export function calculerProjet({ projet, laine, aiguilles, echantillons, laines 
       panneaux: montageCouverture(projet, lireNombre(aiguilles?.cableCm)).panneaux,
       blocs: blocs.map((b) => (b.zone === "cotes" ? { ...b, laineId: laineDuBloc(projet, b, reserve) } : b)), densites,
     })
+    : projet.type === "headband"
+    ? planHeadband({ largeurCm: projet.taille.largeurCm, longueurCm: projet.taille.longueurCm, blocs, densites })
     : projet.type === "snood"
     ? planSnood({ tourCm: projet.taille.tourCm, hauteurCm: projet.taille.hauteurCm, blocs: blocs.filter((b) => b.zone !== "cotes"), densites })
     : planEcharpe({

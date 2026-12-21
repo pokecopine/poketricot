@@ -24,6 +24,8 @@ const motsDe = (patron) => (patron?.type === "jambieres"
     : { Rang: "Rang", rang: "rang", rangs: "rangs", piece: "les jambières", Piece: "Les jambières", ton: "tes jambières" }
   : patron?.type === "bonnet"
   ? { Rang: "Tour", rang: "tour", rangs: "tours", piece: "le bonnet", Piece: "Le bonnet", ton: "ton bonnet" }
+  : patron?.type === "headband"
+  ? { Rang: "Rang", rang: "rang", rangs: "rangs", piece: "le headband", Piece: "Le headband", ton: "ton headband" }
   : patron?.mode === "rond"
   ? { Rang: "Tour", rang: "tour", rangs: "tours", piece: "le snood", Piece: "Le snood", ton: "ton snood" }
   : { Rang: "Rang", rang: "rang", rangs: "rangs", piece: "l'écharpe", Piece: "L'écharpe", ton: "ton écharpe" });
@@ -127,7 +129,7 @@ export function EcranPatron({ id }) {
   const codesTechniques = [
     "montage", "joindre", "lisiere",
     ...[...new Set(patron.rangs.flatMap((r) => r.techniques))].filter((c) => c !== "lisiere"),
-    "rabattage", "matelas", "fermeture", "pompon", "fils", "blocage",
+    "rabattage", "matelas", "coutureBouts", "fermeture", "pompon", "fils", "blocage",
   ].filter((c, i, t) => patron.techniques[c] && t.indexOf(c) === i);
 
   async function dupliquer() {
@@ -319,7 +321,7 @@ export function EcranSuivi({ id }) {
   async function terminer() {
     await majProjet((p) => ({ ...p, statut: "termine", termineLe: new Date().toISOString() }));
     majSuivi((s) => ({ ...s, termine: true }));
-    flash(patron.type === "couverture" ? "Bravo, ta couverture est terminée !" : patron.type === "jambieres" ? "Bravo, tes jambières sont terminées !" : patron.type === "bonnet" ? "Bravo, ton bonnet est terminé !" : rond ? "Bravo, ton snood est terminé !" : "Bravo, ton écharpe est terminée !");
+    flash(patron.type === "couverture" ? "Bravo, ta couverture est terminée !" : patron.type === "jambieres" ? "Bravo, tes jambières sont terminées !" : patron.type === "bonnet" ? "Bravo, ton bonnet est terminé !" : patron.type === "headband" ? "Bravo, ton headband est terminé !" : rond ? "Bravo, ton snood est terminé !" : "Bravo, ton écharpe est terminée !");
     naviguer("/reglages?sauvegarde=1", { remplacer: true });
   }
 
@@ -337,13 +339,17 @@ export function EcranSuivi({ id }) {
   const carteAssemblage = assemblage && html`<section class="carte-rang" aria-labelledby="titre-assemblage">
     <div class="carte-rang-titre">
       <h2 id="titre-assemblage">Assemblage</h2>
-      <span class="carte-rang-cote">${ex}</span>
+      <span class="carte-rang-cote">${patron.type === "headband" ? "les deux bouts" : ex}</span>
     </div>
     <ul class="lignes-rang grand"><li class="ligne-corps"><span>${assemblage.texte}</span></li></ul>
     <div class="puces carte-rang-reperes">
-      <span class="etiquette">Point de matelas</span>
-      <span class="etiquette">Endroit vers toi</span>
-      <span class="etiquette">${n} rangs à coudre</span>
+      ${patron.type === "headband"
+        ? html`<span class="etiquette">Couture invisible</span>
+          <span class="etiquette">Endroit vers toi</span>
+          <span class="etiquette">${patron.montage.mailles} mailles de chaque côté</span>`
+        : html`<span class="etiquette">Point de matelas</span>
+          <span class="etiquette">Endroit vers toi</span>
+          <span class="etiquette">${n} rangs à coudre</span>`}
     </div>
     ${(assemblage.techniques || []).map((c) => html`<${Technique} code=${c} patron=${patron} />`)}
   </section>`;
