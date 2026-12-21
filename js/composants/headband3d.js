@@ -131,8 +131,8 @@ export function Headband3D({ projet, plan, couleur, laines = [], densites = {}, 
         const matBord = matiere(premier.pointId, couleurDeLaine(premier.laineId, couleur, laines), "endroit");
         for (const w of [0, largeur]) {
           const pts = [];
-          for (let k = 0; k <= 160; k++) pts.push(new THREE.Vector3(...pointDuHeadband(tete, place, w - largeur / 2, k / 160, ECART_HEADBAND - 0.05)));
-          poser(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 320, 0.24, 8, true), matBord);
+          for (let k = 0; k <= 160; k++) pts.push(new THREE.Vector3(...pointDuHeadband(tete, place, w - largeur / 2, k / 160, ECART_HEADBAND - 0.12)));
+          poser(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 320, 0.14, 8, true), matBord);
         }
         // La couture des deux bouts, derrière : une ligne discrète, un peu plus foncée.
         {

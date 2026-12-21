@@ -12,7 +12,7 @@ import { surArc, APLATISSEMENT } from "./tete.js";
 /** Écart (cm) entre la tête et la bande. */
 export const ECART_HEADBAND = 0.4;
 /** Milieu de la bande, en part de l'arc du sommet jusqu'au plus large de la tête : devant et derrière. */
-export const BIAIS = { avant: 0.8, arriere: 1.04 };
+export const BIAIS = { avant: 0.62, arriere: 0.96 };
 
 /** Longueur d'arc (depuis le sommet) du plus large de la tête. */
 export function arcDuPlusLarge(profil) {

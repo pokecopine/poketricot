@@ -743,8 +743,8 @@ export function texteReversible(point, piece = "echarpe") {
   }
   if (piece === "headband") {
     return point.proprietes.reversible
-      ? `${majuscule(nomAvecArticle(point))} est réversible : le headband est joli des deux côtés`
-      : `${majuscule(nomAvecArticle(point))} a un envers différent : il reste contre la tête`;
+      ? `${majuscule(nomAvecArticle(point))} ${point.article === "les" ? "sont réversibles" : "est réversible"} : le headband est joli des deux côtés`
+      : `${majuscule(nomAvecArticle(point))} ${point.article === "les" ? "ont" : "a"} un envers différent : ${point.article === "les" ? "il reste" : "il reste"} contre la tête`;
   }
   if (piece === "jambieres") {
     return point.proprietes.reversible
