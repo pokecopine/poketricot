@@ -191,14 +191,17 @@ const SERRE_CLUSTER = 0.28; // part du chemin vers le milieu que font les maille
 
 // Lot 3 : torsades.
 export const BOMBE_TORSADE = 0.3; // relief des colonnes de torsade vers l'endroit (bien marqué)
-const PASSE_DEVANT = 0.45; // au croisement, le brin du dessus passe devant d'autant (celui du dessous derrière)
+const PASSE_DEVANT = 0.45; // au croisement, le brin du dessus passe devant d'autant…
+const PASSE_DERRIERE = 0.25; // … et celui du dessous derrière, moins loin (sinon il fait une barre sur l'envers)
 const ELARGIT = 0.3; // au croisement, les mailles du dessus s'élargissent d'autant (étirées en biais)
-// Au milieu du croisement, les colonnes qui échangent leur place se retrouvent toutes au milieu de la torsade : elles
-// s'étalent de nouveau (ETALE), un peu moins que leur largeur d'origine (SERRE_TORSADE : le croisement resserre).
-const ETALE = 0.85;
-// Le saut d'une colonne est étalé sur ETALEMENT[0] + ETALEMENT[1] × N rangs de part et d'autre (torsade de 2N mailles).
-const ETALEMENT = [0.8, 0.6];
+// Au milieu du croisement, les colonnes qui échangent leur place se retrouvent au milieu de la torsade : elles
+// s'étalent de nouveau, un peu moins que leur largeur d'origine (SERRE_TORSADE : le croisement resserre).
 const SERRE_TORSADE = 0.1;
+// Le saut d'une colonne est étalé sur ETALEMENT[0] + ETALEMENT[1] × N rangs de part et d'autre (torsade de 2N mailles).
+const ETALEMENT = [0.8, 0.75];
+// Part du glissement faite à vitesse constante (le reste en douceur) : les grosses torsades penchent moins à plat.
+const REGULIER = 0.5;
+const ECART_MAX = 0.9; // l'étalement d'un croisement prend au plus 0,9 fois l'écart avec le croisement voisin
 const VOISINES = [0.28, 0.12]; // de combien les 2 colonnes voisines de chaque côté se rapprochent de la torsade
 export const ECARTE_COLLE = 0.2; // torsades collées (XOXO, fuchsia) : leurs mailles s'écartent du milieu au croisement…
 export const ELARGIT_COLLE = 0.25; // … et s'élargissent un peu plus, pour ne pas laisser de jour entre elles
@@ -378,7 +381,7 @@ function groupesDeTorsades(cellules) {
  * Lot 3 : croisements des torsades.
  *   - Chaque colonne de mailles (une maille, celle du dessus qui la traverse, etc.) qui passe dans une torsade change
  *     de place d'un coup au rang de la torsade ; à l'écran, le saut est étalé sur quelques rangs de part et d'autre
- *     (ETALEMENT : 0,8 + 0,6 × N rangs pour une torsade de 2N mailles, au plus 0,7 fois l'écart avec le croisement voisin de la
+ *     (ETALEMENT : 0,8 + 0,75 × N rangs pour une torsade de 2N mailles, au plus 0,9 fois l'écart avec le croisement voisin de la
  *     même colonne). Chaque maille touchée reçoit ses croisements (rang.croise[j]).
  *   - Les colonnes qui passent dans une torsade bombent vers l'endroit, sur leurs mailles endroit (rang.bombe).
  */
@@ -443,7 +446,7 @@ function suivreLesColonnes(rangs) {
             break;
           }
         }
-        const w = Math.min(ETALEMENT[0] + ETALEMENT[1] * N, 0.7 * ecart);
+        const w = Math.min(ETALEMENT[0] + ETALEMENT[1] * N, ECART_MAX * ecart);
         const croisement = { c: r, saut, w, dessus: col.dessus, voisine: col.voisine || 0, milieu: inf.milieu, colle: inf.colle, torsade: !col.voisine };
         // On pose le croisement sur les mailles de la colonne, de part et d'autre.
         for (let k = r - 1, j = col.p; k >= 0 && j >= 0 && k > r - 0.5 - w - 1; k--) {
@@ -470,13 +473,17 @@ function effetDesCroisements(liste, r, t) {
   let elargit = 0;
   let serre = null;
   for (const k of liste) {
-    const S = lisse(Math.min(1, Math.max(0, (t - (k.c - 0.5) + k.w) / (2 * k.w))));
+    const u = Math.min(1, Math.max(0, (t - (k.c - 0.5) + k.w) / (2 * k.w)));
+    const S = REGULIER * u + (1 - REGULIER) * lisse(u);
     const b = Math.sin(Math.PI * S);
     if (k.torsade) {
       dx += r < k.c ? k.saut * S : -k.saut * (1 - S);
-      dz += (k.dessus ? 1 : -1) * PASSE_DEVANT * b;
+      dz += (k.dessus ? PASSE_DEVANT : -PASSE_DERRIERE) * b;
       if (k.dessus) elargit += (ELARGIT + (k.colle ? ELARGIT_COLLE : 0)) * b;
-      serre = { milieu: k.milieu, etale: (ETALE - SERRE_TORSADE + (k.colle ? ECARTE_COLLE : 0)) * b };
+      // Les colonnes qui glissent laissent un vide de chaque côté (la moitié de la torsade au milieu du croisement) :
+      // elles s'étalent juste assez pour le combler, moins le resserrement voulu.
+      const m = Math.min(S, 1 - S);
+      serre = { milieu: k.milieu, etale: (1 - SERRE_TORSADE * b) / (1 - m) - 1 + (k.colle ? ECARTE_COLLE * b : 0) };
     } else serre = { milieu: k.milieu, voisine: k.voisine * b };
   }
   return { dx, dz, elargit, serre };
@@ -560,18 +567,17 @@ function tourDeFil(P, { xA, xB, y, cote, tours = 1 }) {
   return out;
 }
 
-/** Ajoute à la ligne le fil qui va de son dernier point jusqu'à B, derrière les deux bouts, sans saut. */
+/** Ajoute à la ligne le fil qui va de son dernier point jusqu'à B, sans saut. */
 function relier(ligne, B) {
   const A = ligne[ligne.length - 1];
   const d = Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]);
   if (d < 0.02) return;
-  // Un lien court reste dans le tissu ; un lien long (la maille voisine est partie loin) passe derrière.
-  const zDerriere = Math.min(A[2], B[2]) - 0.12 * Math.min(1, d);
+  // Le lien reste au milieu de l'épaisseur du tissu : caché par le brin du dessus vu de l'endroit, et par celui du
+  // dessous vu de l'envers (passé derrière, il faisait des barres sur l'envers).
   const nb = Math.max(2, Math.ceil(d / 0.18));
   for (let i = 1; i < nb; i++) {
     const t = i / nb;
-    const m = Math.sin(Math.PI * t) * Math.min(1, d / 1.2);
-    ligne.push([A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, (A[2] + (B[2] - A[2]) * t) * (1 - m) + zDerriere * m]);
+    ligne.push([A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t]);
   }
   ligne.push(B);
 }
